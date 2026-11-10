@@ -41,6 +41,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <sstream>
@@ -64,6 +65,7 @@
 #include <components/esm3/loadcont.hpp>
 #include <components/misc/constants.hpp>
 #include <components/openmw-mp/MasterServerProtocol.hpp>
+#include <components/openmw-mp/TransportLanes.hpp>
 #include <components/openmw-mp/Packets/BasePacket.hpp>
 #include <components/openmw-mp/Packets/System/PacketGameSettings.hpp>
 #include <components/openmw-mp/Packets/System/PacketHandshake.hpp>
@@ -2776,14 +2778,8 @@ void MPServer::onClientConnected(HSteamNetConnection conn)
     mClients.emplace(conn, client);
 
     mInterface->SetConnectionPollGroup(conn, mPollGroup);
-    // Lane 0 carries player/chat/system traffic, lane 1 carries real-time actor
-    // snapshots/events, and lane 2 carries reliable ActorSync bootstrap traffic.
-    // Weighted peers prevent starvation without allowing bulk identity/list data
-    // to head-of-line block wandering actors.
-    const int lanePriorities[3] = { 0, 0, 0 };
-    const uint16 laneWeights[3] = { 4, 4, 2 };
     const EResult laneResult = mInterface->ConfigureConnectionLanes(
-        conn, 3, lanePriorities, laneWeights);
+        conn, std::size(TransportLanes::Weights), TransportLanes::Priorities, TransportLanes::Weights);
     if (laneResult != k_EResultOK)
         Log(Debug::Warning) << "[Server] Failed to configure network lanes conn=" << conn
                             << " result=" << static_cast<int>(laneResult);
@@ -23002,20 +22998,7 @@ EResult MPServer::sendPacketOnConfiguredLane(HSteamNetConnection conn,
     const bool containerOrderedPacket = hasHeader && type == PacketType::Container;
     const bool doorOrderedPacket = hasHeader && type == PacketType::DoorState;
 
-    if (!actorPacket && !characterBootstrapPacket && !containerOrderedPacket && !doorOrderedPacket)
-    {
-        return mInterface->SendMessageToConnection(
-            conn, data.data(), static_cast<uint32_t>(data.size()), flags, nullptr);
-    }
-
-    SteamNetworkingMessage_t* message = SteamNetworkingUtils()->AllocateMessage(
-        static_cast<int>(data.size()));
-    if (!message)
-        return k_EResultFail;
-    std::memcpy(message->m_pData, data.data(), data.size());
-    message->m_conn = conn;
-    message->m_nFlags = flags;
-    const bool realtimeActorPacket = characterBootstrapPacket
+    const bool realtimeActorPacket = characterBootstrapPacket || containerOrderedPacket || doorOrderedPacket
         || type == PacketType::ActorPosition
         || type == PacketType::ActorAnimFlags
         || type == PacketType::ActorAnimPlay
@@ -23028,10 +23011,21 @@ EResult MPServer::sendPacketOnConfiguredLane(HSteamNetConnection conn,
         || type == PacketType::ActorCombatRequest
         || type == PacketType::ActorPositionV2
         || type == PacketType::ActorPresentationV2
-        || type == PacketType::ActorAttackV2
-        || type == PacketType::Container
-        || type == PacketType::DoorState;
-    message->m_idxLane = realtimeActorPacket ? 1 : 2;
+        || type == PacketType::ActorAttackV2;
+    auto role = actorPacket ? TransportLanes::ActorBootstrap : TransportLanes::System;
+    if (realtimeActorPacket)
+        role = TransportLanes::ActorRealtime;
+    const auto lane = TransportLanes::lane(role, (flags & k_nSteamNetworkingSend_Reliable) != 0, data.size());
+    if (lane == TransportLanes::System)
+        return mInterface->SendMessageToConnection(conn, data.data(), static_cast<uint32_t>(data.size()), flags, nullptr);
+
+    SteamNetworkingMessage_t* message = SteamNetworkingUtils()->AllocateMessage(static_cast<int>(data.size()));
+    if (!message)
+        return k_EResultFail;
+    std::memcpy(message->m_pData, data.data(), data.size());
+    message->m_conn = conn;
+    message->m_nFlags = flags;
+    message->m_idxLane = lane;
 
     int64 result = 0;
     mInterface->SendMessages(1, &message, &result);

@@ -2,11 +2,13 @@
 #include <steam/steamnetworkingsockets.h>
 
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 #include <cstring>
 
 #include <components/debug/debuglog.hpp>
 #include <components/openmw-mp/Packets/BasePacket.hpp>
+#include <components/openmw-mp/TransportLanes.hpp>
 
 namespace mwmp
 {
@@ -179,22 +181,6 @@ namespace mwmp
             && ((header.type >= static_cast<uint16_t>(PacketType::ActorList)
                     && header.type <= static_cast<uint16_t>(PacketType::ActorAttackV2))
                 || packetType == PacketType::MechanicsSnapshot);
-        const bool combatResultPacket = hasHeader && packetType == PacketType::ActorCombatResult;
-        const bool containerPacket = hasHeader && packetType == PacketType::Container;
-
-        if (!actorPacket && !combatResultPacket && !containerPacket)
-        {
-            return mInterface->SendMessageToConnection(
-                mConnection, data.data(), static_cast<uint32_t>(data.size()), flags, nullptr);
-        }
-
-        SteamNetworkingMessage_t* message = SteamNetworkingUtils()->AllocateMessage(
-            static_cast<int>(data.size()));
-        if (!message)
-            return k_EResultFail;
-        std::memcpy(message->m_pData, data.data(), data.size());
-        message->m_conn = mConnection;
-        message->m_nFlags = flags;
         const PacketType type = packetType;
         const bool realtimeActorPacket = type == PacketType::ActorPosition
             || type == PacketType::ActorAnimFlags
@@ -210,7 +196,21 @@ namespace mwmp
             || type == PacketType::ActorAttackV2
             || type == PacketType::MechanicsSnapshot
             || type == PacketType::Container;
-        message->m_idxLane = realtimeActorPacket ? 1 : 2;
+        auto role = actorPacket ? TransportLanes::ActorBootstrap : TransportLanes::System;
+        if (realtimeActorPacket)
+            role = TransportLanes::ActorRealtime;
+        const auto lane = TransportLanes::lane(role, (flags & k_nSteamNetworkingSend_Reliable) != 0, data.size());
+        if (lane == TransportLanes::System)
+            return mInterface->SendMessageToConnection(
+                mConnection, data.data(), static_cast<uint32_t>(data.size()), flags, nullptr);
+
+        SteamNetworkingMessage_t* message = SteamNetworkingUtils()->AllocateMessage(static_cast<int>(data.size()));
+        if (!message)
+            return k_EResultFail;
+        std::memcpy(message->m_pData, data.data(), data.size());
+        message->m_conn = mConnection;
+        message->m_nFlags = flags;
+        message->m_idxLane = lane;
 
         int64 result = 0;
         mInterface->SendMessages(1, &message, &result);
@@ -247,13 +247,8 @@ namespace mwmp
 
             case k_ESteamNetworkingConnectionState_Connected:
             {
-                // Keep latency-sensitive ActorSync snapshots/events out of the
-                // ordered reliable bootstrap lane. Weighted peers ensure all three
-                // lanes make progress without reintroducing head-of-line blocking.
-                const int lanePriorities[3] = { 0, 0, 0 };
-                const uint16 laneWeights[3] = { 4, 4, 2 };
                 const EResult laneResult = mInterface->ConfigureConnectionLanes(
-                    mConnection, 3, lanePriorities, laneWeights);
+                    mConnection, std::size(TransportLanes::Weights), TransportLanes::Priorities, TransportLanes::Weights);
                 if (laneResult != k_EResultOK)
                     Log(Debug::Warning) << "[MP] ConfigureConnectionLanes failed: " << laneResult;
                 setState(ConnectionState::Connected);
