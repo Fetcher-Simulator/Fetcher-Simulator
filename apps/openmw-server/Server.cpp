@@ -6961,6 +6961,20 @@ void MPServer::onClientMessage(ConnectedClient& client,
 }
 
 // ---------------------------------------------------------------------------
+void MPServer::setWorldHour(float hour)
+{
+    if (!std::isfinite(hour))
+        return;
+
+    mWorld.gameHour = std::fmod(hour, 24.f);
+    if (mWorld.gameHour < 0.f)
+        mWorld.gameHour += 24.f;
+
+    mWorld.timeSyncTimer = 0.f;
+    if (!mClients.empty())
+        broadcastToAll(buildWorldTimePacket());
+}
+
 std::vector<uint8_t> MPServer::buildWorldTimePacket() const
 {
     PacketWorldTime pkt;

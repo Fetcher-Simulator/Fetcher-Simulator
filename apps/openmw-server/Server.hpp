@@ -243,11 +243,7 @@ public:
 
     // World time accessors.
     float getWorldHour() const  { return mWorld.gameHour; }
-    void  setWorldHour(float h)
-    {
-        mWorld.gameHour = std::fmod(h, 24.f);
-        if (mWorld.gameHour < 0.f) mWorld.gameHour += 24.f;
-    }
+    void setWorldHour(float hour);
 
     // Look up a live client by guid. Returns nullptr if not found / disconnected.
     ConnectedClient* findClientByGuid(uint32_t guid);
