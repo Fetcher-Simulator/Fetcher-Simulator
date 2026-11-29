@@ -305,6 +305,8 @@ namespace MWSound
         params.mMinDistance = mInstrumentListening.reference;
         params.mMaxDistance = 3000;
         params.mInstrument = !local;
+        if (params.mInstrument)
+            params.mInstrumentRange = mInstrumentListening.monitorGain(1.f, synth->monitorEligible());
         params.mFlags = (local ? PlayMode::NoEnvNoScaling : PlayMode::NoScaling) | Type::Instrument | (local ? Play_2D : Play_3D);
         stream->init(params);
         if (!(local ? mOutput->streamSound(std::make_shared<SynthDecoder>(synth), stream.get(), false)
@@ -1134,7 +1136,10 @@ namespace MWSound
         smooth(mInstrumentRoom.diffusion, room.diffusion);
         smooth(mInstrumentRoom.density, room.density);
         smooth(mInstrumentRoom.damping, room.damping);
-        smooth(mInstrumentRoom.gain, room.gain);
+        if (mInstrumentListening.headphones)
+            mInstrumentRoom.gain = room.gain;
+        else
+            smooth(mInstrumentRoom.gain, room.gain);
         mInstrumentReflectionsAvailable = mOutput->updateInstrumentRoom(mInstrumentRoom);
         for (auto it = mSynthSounds.begin(); it != mSynthSounds.end();)
         {
@@ -1153,12 +1158,14 @@ namespace MWSound
                 if (sound->getInstrument())
                 {
                     const float distance = (sound->getPosition() - mListenerPos).length();
-                    const bool balanced = mInstrumentListening.balanced && synth.synth->monitorEligible();
+                    const bool eligible = synth.synth->monitorEligible();
+                    const bool balanced = mInstrumentListening.centers(eligible);
                     const float obstruction = balanced ? 0 : synth.synth->obstruction();
                     smooth(synth.obstruction, obstruction);
                     smooth(synth.range, InstrumentListening::rangeGain(distance));
                     sound->setInstrumentListening(balanced, mInstrumentListening.reference,
-                        mInstrumentListening.rolloff, synth.obstruction, synth.range);
+                        mInstrumentListening.rolloff, synth.obstruction,
+                        mInstrumentListening.monitorGain(synth.range, eligible));
                 }
                 mOutput->updateStream(sound);
                 ++it;

@@ -7,7 +7,7 @@ function V.__div(a,b) return a*(1/b) end
 function V:length() return math.sqrt(self.x*self.x+self.y*self.y+self.z*self.z) end
 local store={};local storage={get=function(_,k) return store[k] end,set=function(_,k,x) store[k]=x end}
 local settings,calls,probes={},0,0
-local synth={unitsPerMeter=70,setListening=function(p) settings=p;calls=calls+1 end,getListening=function() return {listenerPosition=v(0,0,100),decay=1,reflectionsAvailable=true} end}
+local synth={version=42,unitsPerMeter=70,setListening=function(p) settings=p;calls=calls+1 end,getListening=function() return {listenerPosition=v(0,0,100),decay=1,reflectionsAvailable=true} end}
 local nearby={COLLISION_TYPE={World=1,Door=2,HeightMap=8},castRay=function(from,to,options)
  probes=probes+1;check(options.collisionType==11,'probes exclude actor hitboxes')
  local d=to-from;local distance=d:length();return {hit=true,hitPos=from+d*(math.min(300,distance)/distance)}
@@ -38,4 +38,21 @@ local room=service.fit(rays,70);check(room.enclosure==1 and room.width==10 and r
 rays[5].hit=false;check(service.fit(rays,70).enclosure==0,'open sky does not create indoor reverb')
 local loaded=make(synth,nearby,{vector3=v,bitOr=function() return 11 end},storage)
 check(loaded.options.balanced==true and loaded.options.room==false,'listener preferences survive reconnect')
+loaded.selected=20
+check(loaded:setMode('headphones') and settings.headphones and not settings.balanced,'headphones is a distinct local mode')
+loaded:frame(instances,{id=10},{membership={id=20}},transport,1,cell)
+check(a.eligible and not b.eligible,'headphones ignore the observer selection and prefer the open session')
+local late=audio();instances[10].outputs={{source=src,audio=late}}
+transport.each=function(_,i,fn) if i.outputs then fn(i.outputs[1].audio,1) end end
+loaded:frame(instances,{id=10},{},transport,1.01,cell)
+check(late.eligible,'new local routed outputs become eligible between roster scans')
+loaded:frame(instances,nil,{membership={id=20}},transport,1.02,cell)
+check(not a.eligible and not late.eligible and b.eligible,'accepted band changes headphone scope immediately')
+loaded:frame(instances,nil,{},transport,1.03,cell)
+check(not a.eligible and not b.eligible,'no session or accepted band means no spatial Studio monitoring')
+local rejoined=make(synth,nearby,{vector3=v,bitOr=function() return 11 end},storage)
+check(rejoined.options.headphones,'headphones survive reconnect')
+synth.version=41
+local legacy=make(synth,nearby,{vector3=v,bitOr=function() return 11 end},storage)
+check(not legacy.options.headphones and not legacy:setMode('headphones'),'older clients do not claim to isolate audio')
 print('PASS local monitoring, selected bands, geometry/occlusion budgets, persistence; '..checks..' assertions')

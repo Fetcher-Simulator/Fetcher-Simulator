@@ -123,7 +123,7 @@ namespace MWLua
                     return synth.sample(std::move(s.data), s.root, s.oneShot, s.hash, s.attacks, s.gain, s.playback);
                 });
             sol::table api(lua, sol::create);
-            api["version"] = 41;
+            api["version"] = 42;
             api["exportMidi"] = [manager = context.mLuaManager, lua](std::string name, std::string bytes) {
                 const auto path = manager->exportStudioMidi(name, bytes);
                 sol::table result(lua, sol::create);
@@ -315,6 +315,7 @@ namespace MWLua
                 const auto r = MWSound::InstrumentRoom::estimate(p);
                 sol::table t(lua, sol::create);
                 t["balanced"] = p.balanced;
+                t["headphones"] = p.headphones;
                 t["room"] = p.room;
                 t["reference"] = p.reference;
                 t["rolloff"] = p.rolloff;
@@ -338,6 +339,7 @@ namespace MWLua
             api["setListening"] = [manager = context.mLuaManager](const sol::table& t) {
                 MWSound::InstrumentListening p;
                 p.balanced = t["balanced"].get_or(false);
+                p.headphones = t["headphones"].get_or(false);
                 p.room = t["room"].get_or(true);
                 p.reference = t["reference"].get_or(250.f);
                 p.rolloff = t["rolloff"].get_or(.45f);

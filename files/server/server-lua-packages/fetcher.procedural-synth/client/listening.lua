@@ -1,9 +1,11 @@
 -- Local monitoring and bounded collision probes; never edits/network-sends music.
 return function(synth,nearby,util,storage)
     local L={available=type(synth.setListening)=='function',nextRoom=-1,nextMark=-1,nextProbe=-1,cursor=1,outputs={},bands={},marked=setmetatable({},{__mode='k'})}
+    L.headphonesAvailable=L.available and (synth.version or 0)>=42
     local V=util.vector3
     L.specs={reference={min=50,max=1000,step=10},rolloff={min=.1,max=2,step=.05},wet={min=0,max=1,unit='%',step=.02},absorption={min=.05,max=.95,step=.05}}
     L.options={balanced=storage:get('balanced')==true,room=storage:get('room')~=false,reference=250,rolloff=.45,wet=.3,absorption=.35}
+    L.options.headphones=L.headphonesAvailable and storage:get('headphones')==true
     for key,spec in pairs(L.specs) do local value=storage:get(key);if type(value)=='number' and value==value and value>=spec.min and value<=spec.max then L.options[key]=value end end
     L.geometry={width=12,depth=12,height=4,enclosure=0,scattering=.3}
     local dirs={}
@@ -34,25 +36,39 @@ return function(synth,nearby,util,storage)
         elseif not spec or type(value)~='number' or value~=value or value<spec.min or value>spec.max then return false end
         self.options[key]=value;storage:set(key,value);self:apply();return true
     end
+    function L:setMode(mode)
+        if mode=='headphones' and not self.headphonesAvailable then return false end
+        local balanced,headphones=mode=='balanced',mode=='headphones'
+        self.options.balanced=balanced;self.options.headphones=headphones
+        storage:set('balanced',balanced);storage:set('headphones',headphones)
+        self.nextMark=-1;self:apply();return true
+    end
     function L:status()
         local state=self.available and synth.getListening() or {}
         local g=self.geometry
+        if self.options.headphones then
+            return string.format('Headphones | Monitor band: %s | Centered outputs: %d',self.scope or 'none open/accepted',state.balancedOutputs or 0)
+        end
         return string.format('Estimated %.1f x %.1f x %.1f m | Enclosure %.0f%% | Decay %.2fs\n%s | Monitor band: %s | Balanced outputs: %d',g.width,g.depth,g.height,g.enclosure*100,state.decay or 0,
             state.reflectionsAvailable and 'Shared early/late reflections available' or 'Reflections unavailable (dry fallback)',self.scope and tostring(self.scope) or 'none selected/accepted',state.balancedOutputs or 0)
     end
-    function L:reset() self.selected=nil;self.scope=nil;self.probe=nil;self.cell=nil;self.geometry.enclosure=0;self.outputs={};self.bands={};self:apply() end
+    function L:reset() self.selected=nil;self.scope=nil;self.probe=nil;self.cell=nil;self.nextMark=-1;self.geometry.enclosure=0;self.outputs={};self.bands={};self:apply() end
     function L:frame(instances,session,performer,transport,now,cell)
         if not self.available then return end
-        local scope=self.selected or session and session.id or performer.membership and performer.membership.id
+        local scope=session and session.id or performer.membership and performer.membership.id
+        if not self.options.headphones then scope=self.selected or scope end
+        local scopeChanged=scope~=self.scope
         self.scope=scope
-        if now>=self.nextMark then
+        local function mark(a,selected)
+            if self.marked[a]~=selected then a:setMonitorEligible(selected);self.marked[a]=selected end
+        end
+        if scopeChanged or now>=self.nextMark then
             self.nextMark=now+.25;self.outputs={};self.bands={}
             for id,i in pairs(instances) do
                 self.bands[#self.bands+1]={id=id,label='Keyboard / band '..id}
                 local function add(a,source)
                     if a and not a.closed and a.setMonitorEligible then
-                        local selected=id==scope
-                        if self.marked[a]~=selected then a:setMonitorEligible(selected);self.marked[a]=selected end
+                        mark(a,id==scope)
                         self.outputs[#self.outputs+1]={audio=a,source=source}
                     end
                 end
@@ -60,6 +76,11 @@ return function(synth,nearby,util,storage)
                 transport:each(i,function(a,slot) add(a,slot==0 and i.source or i.outputs[slot].source) end)
             end
             table.sort(self.bands,function(a,b) return a.id<b.id end)
+        elseif self.options.headphones and instances[scope] then
+            -- A routed output can be created between roster scans.
+            local i=instances[scope]
+            if i.audio and not i.audio.closed then mark(i.audio,true) end
+            transport:each(i,function(a) mark(a,true) end)
         end
         if #self.outputs==0 or not nearby.castRay then return end
         if now<self.nextProbe then return end;self.nextProbe=now+.05

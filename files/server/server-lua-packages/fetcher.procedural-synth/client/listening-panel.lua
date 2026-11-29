@@ -19,15 +19,22 @@ function P:render()
     if self.root then self.root:destroy() end;for _,e in ipairs(self.children) do e:destroy() end;self.children={}
     local o=self.service.options;local content={label('LISTENING / LOCAL',24,20,640,22),self:button('Studio',650,16,125,self.back),self:button('Close',790,16,125,self.close),
         label('Change your listening perspective without restarting the song or changing its mix.',24,65,880),
-        self:button('World: gentler distance falloff',24,112,420,function() self.service:set('balanced',false);self:render() end,not o.balanced),
-        self:button('Balanced: selected band',460,112,455,function() self.service:set('balanced',true);self:render() end,o.balanced),
-        label('Balanced centers your open Studio / accepted band. Other bands keep their world positions.',24,156,890,13),
+        self:button('World',24,112,275,function() self.service:setMode('world');self:render() end,not o.balanced and not o.headphones),
+        self:button('Balanced: selected band',316,112,275,function() self.service:setMode('balanced');self:render() end,o.balanced),
+        label(o.headphones and 'Headphones play only your Studio session or accepted band. Game sounds stay audible.'
+            or 'Balanced centers the selected band. World keeps every band positional.',24,156,890,13),
         self:button(o.room and 'Room acoustics: Auto' or 'Room acoustics: Dry',24,202,420,function() self.service:set('room',not o.room);self:render() end,o.room),
-        self:button('Monitor band: '..(self.service.selected or 'Auto')..' v',460,202,455,function()
+        self:button(o.headphones and 'Monitor band: My session / band' or 'Monitor band: '..(self.service.selected or 'Auto')..' v',460,202,455,function()
+            if o.headphones then return end
             local entries={{id=0,label='Auto: open Studio / accepted band'}}
             for _,item in ipairs(self.service.bands) do entries[#entries+1]=item end
             Dropdown.open(self,entries,self.service.selected or 0,function(id) self.service.selected=id~=0 and id or nil;self:render() end,460,240,440)
         end)}
+    if self.service.headphonesAvailable then
+        content[#content+1]=self:button('Headphones: my session / band',608,112,307,function() self.service:setMode('headphones');self:render() end,o.headphones)
+    else
+        content[#content+1]=label('Headphones require a client update.',608,119,307,13)
+    end
     for n,item in ipairs{{'reference','Full-volume radius (game units)'},{'rolloff','Distance falloff (lower = gentler)'},{'wet','Room reflection level'},{'absorption','Surface absorption (low = reflective stone)'}} do
         local key,title=item[1],item[2]
         content[#content+1]=Controls.slider(self,key,title,self.service.specs[key],function() return o[key] end,function(value) self.service:set(key,value) end,24,260+(n-1)*55,870)

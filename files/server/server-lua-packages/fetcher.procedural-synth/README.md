@@ -1439,6 +1439,10 @@ preferences save on your client and apply while the Studio window is hidden.
   Studio or accepted band; observers can select a loaded band explicitly. Other
   bands retain their world positions. This is a centered mono monitor, with no
   second score/decoder or duplicated voices. The normal audible range still applies.
+- **Headphones** centers your open Studio session or accepted band and mutes
+  other Studio performances and the room return on your client. If neither is
+  active, only local previews and ordinary game audio remain audible. The setting
+  persists locally and requires native synth API 42.
 - **Room acoustics: Auto** estimates room dimensions/enclosure and shape using
   bounded wall/ceiling collision probes around the audio listener. One shared
   instrument environment return supplies early reflections and a late tail;

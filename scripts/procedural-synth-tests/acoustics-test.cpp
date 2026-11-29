@@ -23,6 +23,16 @@ int main()
     p.height = 12;
     auto hall = MWSound::InstrumentRoom::estimate(p);
     check(hall.decay > small.decay && hall.delay > small.delay, "room geometry controls decay and reflections");
+    check(!p.centers(true) && p.monitorGain(.5f, true) == .5f, "world keeps the spatial monitor gain");
+    p.balanced = true;
+    check(p.centers(true) && !p.centers(false) && p.monitorGain(.5f, true) == .5f,
+        "balanced centers the selected band within world range");
+    p.balanced = false;
+    p.headphones = true;
+    check(p.centers(true) && !p.centers(false) && p.monitorGain(0.f, true) == 1.f
+            && p.monitorGain(1.f, false) == 0.f && MWSound::InstrumentRoom::estimate(p).gain == 0.f,
+        "headphones isolate only the eligible outputs and bypass the shared room return");
+    p.headphones = false;
     p.absorption = .8f;
     auto soft = MWSound::InstrumentRoom::estimate(p);
     check(soft.decay < hall.decay && soft.damping < hall.damping,

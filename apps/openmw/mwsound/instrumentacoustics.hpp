@@ -7,6 +7,7 @@ namespace MWSound
     // Local listener preferences and bounded geometry estimates, never score data.
     struct InstrumentListening
     {
+        bool headphones = false;
         bool balanced = false, room = true;
         float reference = 250, rolloff = .45f, wet = .3f;
         float width = 12, depth = 12, height = 4, enclosure = 0, absorption = .35f, scattering = .3f;
@@ -20,6 +21,11 @@ namespace MWSound
                 && std::isfinite(scattering) && scattering >= 0 && scattering <= 1;
         }
         static float rangeGain(float distance) { return std::clamp((3000.f - distance) / 600.f, 0.f, 1.f); }
+        bool centers(bool eligible) const { return eligible && (balanced || headphones); }
+        float monitorGain(float worldGain, bool eligible) const
+        {
+            return headphones ? (eligible ? 1.f : 0.f) : worldGain;
+        }
     };
     struct InstrumentRoom
     {
@@ -38,7 +44,7 @@ namespace MWSound
             r.diffusion = std::clamp(.65f + .3f * p.scattering - .12f * (longest / shortest - 1), .35f, .95f);
             r.density = std::clamp(std::cbrt(volume) / 12.f, .2f, 1.f);
             r.damping = std::clamp(1 - p.absorption, .15f, .95f);
-            r.gain = p.room ? p.wet * p.enclosure : 0;
+            r.gain = p.room && !p.headphones ? p.wet * p.enclosure : 0;
             return r;
         }
     };
