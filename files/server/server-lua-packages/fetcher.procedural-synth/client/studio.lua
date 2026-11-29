@@ -265,7 +265,7 @@ function S:arrange(content)
         end)
     end
     local selected=p.tracks[w.regionTrack or 0];local region=selected and selected.arrangement and selected.arrangement.regions[w.regionIndex or 0]
-    content[#content+1]=label(region and string.format('Placement: bar %.2f, %.2f bars, %+d semitones',Project.barPosition(p,region.s/4),Project.barPosition(p,(region.s+region.l)/4)-Project.barPosition(p,region.s/4),region.transpose) or 'Click an empty bar to place a source.',420,top+80,330,11,c.muted)
+    content[#content+1]=label(region and string.format('Placement: bar %.2f, %.2f bars, %+d semitones',Project.barPosition(p,region.s/4),Project.barPosition(p,(region.s+region.l)/4)-Project.barPosition(p,region.s/4),region.transpose) or 'Click a MIDI region to open Piano, or empty space to place a clip.',420,top+80,410,11,c.muted)
     self.arranger=Arranger.new(self,content)
     content[#content+1]=self:button('Duplicate placement',20,footer,170,function() w:batchRegions('duplicate') end)
     content[#content+1]=self:button('Remove placement',205,footer,165,function() w:batchRegions('remove') end)

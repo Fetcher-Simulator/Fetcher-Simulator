@@ -2,12 +2,14 @@ local ui=require('openmw.ui');local util=require('openmw.util');local async=requ
 local Format=require('scripts.multiplayer.fetcher.procedural-synth.shared.project')(require('scripts.multiplayer.fetcher.procedural-synth.shared.schema'))
 local R={};R.__index=R;local v=util.vector2;local white=ui.texture{path='white'}
 local c={bg=util.color.rgb(0.075,0.09,0.12),line=util.color.rgb(0.14,0.17,0.21),clip=util.color.rgb(0.35,0.65,0.95),selected=util.color.rgb(0.2,0.85,0.72),text=util.color.rgb(0.035,0.045,0.063)}
+c.midi=util.color.rgb(.22,.33,.49);c.midiText=util.color.rgb(.86,.92,1)
 local function rect(x,y,w,h,color) return {type=ui.TYPE.Image,props={position=v(x,y),size=v(w,h),resource=white,color=color}} end
 local function cb(fn) return async:callback(function(e) fn(e);return false end) end
 local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
 function R.new(owner,content)
     local w=owner.w
     local self=setmetatable({owner=owner,w=w,x=190,y=owner.arrangeFocus and 181 or 292,width=owner.width-240,height=math.max(264,(owner.height or 695)-(owner.arrangeFocus and 320 or 431)),pool={},labels={},grids={},page=w.arrangePage or 0},R)
+    self.midiRegions={}
     self.map=w.project.timeline and w.project or {timeline=w.song,composition=w.project.composition}
     self.rh=self.height/8
     self.bars=w.arrangeBars or 8
@@ -31,6 +33,17 @@ function R.new(owner,content)
                 w:placeClip(index,w.selected==index and (w.arrangeClip or 1) or 1,math.max(0,step))
                 w.selected=index
             end)};content[#content+1]=self.grids[#self.grids]
+            local span=w:arrangeMidiSpan(index)
+            if span then
+                local layout=rect(0,0,1,1,c.midi)
+                local text=owner:element{type=ui.TYPE.Text,props={position=v(5,4),size=v(1,22),text='MIDI | '..t.name,textSize=10,textColor=c.midiText}}
+                layout.content=ui.content{text}
+                layout.events={mousePress=cb(function(e)
+                    if e.button==1 then self:openMidiPart(index,span) end
+                end)}
+                local element=owner:element(layout);content[#content+1]=element
+                self.midiRegions[#self.midiRegions+1]={element=element,text=text,row=row,span=span}
+            end
             for id,r in ipairs(t.arrangement and t.arrangement.regions or {}) do
                 local slot=#self.pool+1;local layout=rect(0,0,1,1,c.clip)
                 local text=owner:element{type=ui.TYPE.Text,props={position=v(5,5),size=v(1,22),text='',textSize=10,textColor=c.text}}
@@ -59,6 +72,15 @@ function R.new(owner,content)
         self[kind..'Handle']=handle;content[#content+1]=handle
     end
     self:draw();return self
+end
+function R:openMidiPart(index,span)
+    local w=self.w
+    if w.recording or not w:leaveClip() then return end
+    w.selected=index;w.regionIndex=nil;w.regionSelection={};w:selectNote(index)
+    w.bar=math.floor(span.start/16);w.rollStart=w.bar*16
+    w.base=clamp(math.floor(span.pitch/12)*12,0,116)
+    w.page='piano';w.revision=w.revision+1
+    if self.owner.arrangeFocus then self.owner:setArrangeFocus(false) end
 end
 function R:rulerPress(kind,e)
     if e.button~=1 or self.w.recording then return end
@@ -183,6 +205,14 @@ function R:draw()
         cells[#cells+1]=rect(at,0,1,self.rh-3,c.line)
     end
     for _,grid in ipairs(self.grids) do grid.layout.content=ui.content(cells);self.owner.window:update(grid) end
+    for _,entry in ipairs(self.midiRegions) do
+        local left=math.max(entry.span.start,self.start);local right=math.min(entry.span.finish,self.start+self.steps)
+        local props=entry.element.layout.props
+        props.visible=right>left;props.position=v(self.x+(left-self.start)*self.cw,self.y+(entry.row-1)*self.rh)
+        props.size=v(math.max(1,(right-left)*self.cw-1),self.rh-10)
+        entry.text.layout.props.size=v(math.max(1,props.size.x-8),22)
+        self.owner.window:update(entry.text);self.owner.window:update(entry.element)
+    end
     local selected={};for _,e in ipairs(self.w:selectedRegions()) do selected[e.track..':'..e.id]=true end
     for _,entry in ipairs(self.pool) do
         local r=entry.track.arrangement.regions[entry.id];local s,l=r.s,r.l

@@ -782,15 +782,33 @@ function W:selectAllRegions() return require(prefix..'client.arrangement').selec
 function W:batchRegions(action,value) return require(prefix..'client.arrangement').batch(self,action,value) end
 function W:moveRegions(bars) return require(prefix..'client.arrangement').moveBars(self,bars) end
 function W:copyClip(index,id,target) return require(prefix..'client.arrangement').copyTo(self,index,id,target) end
-function W:noteData(index)
+function W:noteData(index,baseOnly)
     local t=self.project.tracks[index];if not t then return {} end
     if t.edited then
-        local clip=self:clipSource(index);local data=clip and clip.notes or t.edited
+        local clip=not baseOnly and self:clipSource(index);local data=clip and clip.notes or t.edited
         self.noteCache=self.noteCache or {};local cached=self.noteCache[index]
         if not cached or cached.data~=data then cached={data=data,notes=assert(format.decodeNotes(data))};self.noteCache[index]=cached end
         return cached.notes
     end
     return t.kind=='midi' and self.spans and self.spans[t.part] or t.notes
+end
+function W:arrangeMidiSpan(index)
+    local t=self.project.tracks[index]
+    if not t or t.kind~='midi' then return end
+    local notes=self:noteData(index,true)
+    if not notes or not notes[1] then return end
+    self.midiSpans=self.midiSpans or setmetatable({},{__mode='k'})
+    local span=self.midiSpans[notes]
+    if not span then
+        local first,finish=notes[1],0
+        for _,note in ipairs(notes) do
+            if note.s<first.s then first=note end
+            finish=math.max(finish,note.s+note.l)
+        end
+        span={start=first.s,finish=finish,pitch=first.n}
+        self.midiSpans[notes]=span
+    end
+    return span
 end
 function W:canEditNotes(index)
     local t=self.project.tracks[index];return t and (t.kind=='piano' or t.kind=='midi' and t.edited~=nil)

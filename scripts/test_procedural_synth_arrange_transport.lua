@@ -30,6 +30,33 @@ check(first==4 and last==11,'loop bars follow imported meter changes')
 local saved=assert(F.project(imported.project));local plan=Sequence.compile(saved,imported.song,MIDI,'song',F)
 check(plan.loop and plan.length==168000 and saved.loopRange.first==2 and saved.loopRange.last==4,'imported loop range persists and compiles with the real tempo/meter map')
 saved.loopRange.last=5000;check(not F.project(saved),'oversized saved loop is rejected')
+local track=imported.project.tracks[1];track.part='2/1';track.edited=nil
+imported.spans={[track.part]={{n=69,s=24,l=8},{n=66,s=16,l=2}}}
+local span=assert(imported:arrangeMidiSpan(1))
+check(span.start==16 and span.finish==32 and span.pitch==66 and imported:arrangeMidiSpan(1)==span,
+    'read-only imported parts show their actual start and end without converting notes')
+track.edited=F.encodeNotes({{n=72,s=20,l=28,v=.8}},960)
+span=assert(imported:arrangeMidiSpan(1))
+check(span.start==20 and span.finish==48 and span.pitch==72,'editing replaces the visible span even with the source loaded')
+imported.song=nil;imported.spans={}
+check(imported:arrangeMidiSpan(1)==span,'saved edited parts stay visible when the source is unavailable')
+local ui={TYPE={Image='Image',Text='Text'},texture=function(x) return x end,content=function(x) return x end}
+local function vector(x,y) return {x=x,y=y} end
+local util={vector2=vector,color={rgb=function(...) return {...} end}}
+package.loaded['openmw.ui']=ui;package.loaded['openmw.util']=util;package.loaded['openmw.async']={callback=function(_,fn) return fn end};package.loaded['openmw.input']={}
+local R=module('client.arranger')
+local owner={w=imported,width=910,height=695,button=function() return {} end,element=function(_,layout) return {layout=layout} end,
+    window={update=function() end},arrangeFocus=true,setArrangeFocus=function(self,focus) self.arrangeFocus=focus end}
+local dirty,history,noteBytes=imported.dirty,#imported.undoStack,track.edited.bytes
+local arrange=R.new(owner,{})
+local midiRegion=arrange.midiRegions[1]
+check(#arrange.midiRegions==1 and #arrange.pool==0 and midiRegion.element.layout.props.visible,
+    'Arrange shows base notes even when the track has no clip placements')
+midiRegion.element.layout.events.mousePress{button=1}
+check(imported.page=='piano' and imported.rollStart==16 and imported.base==72 and not owner.arrangeFocus,
+    'clicking a MIDI region opens the matching Piano part at its first notes')
+check(imported.dirty==dirty and #imported.undoStack==history and track.edited.bytes==noteBytes,
+    'viewing the MIDI region leaves the project and Undo history alone')
 local refs={};for n=1,4 do refs[n]={path='sound/fx/slices.wav',offset=(n-1)*.5,duration=.5,root=60,oneShot=true,hash=string.rep('a',32)} end
 local slices=make();slices:add('piano');slices.project.tracks[1].notes={{n=62,s=0,l=4,v=.8}};slices:touch()
 local original=assert(F.project(slices.project));history=#slices.undoStack

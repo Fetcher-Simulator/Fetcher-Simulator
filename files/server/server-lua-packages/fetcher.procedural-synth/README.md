@@ -256,6 +256,11 @@ Drums, Band, Auto and Samples. Switching pages keeps the current project and
 selected sound; the redundant Studio button is removed. The smaller **Keys**
 button inside the sound editor changes source type; the top Synth tab navigates.
 
+Imported MIDI parts appear in Arrange from their first note to the end of their
+last note, including parts with saved note edits. Click a MIDI region to open
+the part in Piano. These regions show the song's existing notes. Use Studio
+clips to create movable, reusable placements.
+
 In Arrange's ruler above the track grid:
 
 - Drag the **blue handles** at the ends of the top strip to set loop start/end.
