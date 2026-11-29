@@ -278,8 +278,10 @@ namespace MWPhysics
                         const float addSpeed = cappedWishSpeed - currentSpeed;
                         if (addSpeed > 0.f)
                         {
+                            // Source caps the velocity component along the input direction, but uses full input speed
+                            // to calculate the acceleration available for this tick.
                             const float accelSpeed
-                                = std::min(settings.airAcceleration * cappedWishSpeed * time, addSpeed);
+                                = std::min(settings.airAcceleration * wishSpeed * time, addSpeed);
                             velocity.x() += accelSpeed * wishDir.x();
                             velocity.y() += accelSpeed * wishDir.y();
                         }
