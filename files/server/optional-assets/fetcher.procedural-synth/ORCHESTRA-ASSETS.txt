@@ -103,7 +103,7 @@ Source: https://sketchfab.com/3d-models/acoustic-guitar-ce63135788664884adb41ec0
 Author: https://sketchfab.com/iam3d_ar
 License: Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
-Changes: Static glTF to NIF 4.0.0.2; rescaled/reoriented for in-game grips; original UVs retained; PBR adapted to legacy materials; textures resized to mipmapped DDS; inventory icons rendered from converted meshes.
+Changes: Static glTF to NIF 4.0.0.2; rescaled/reoriented for in-game grips; original UVs retained; PBR adapted to legacy materials; textures resized to mipmapped DDS; inventory icons rendered from converted meshes. Preserved double-sided body rendering so the original soundhole shows the inside of the guitar.
 
 Low Poly Classical Guitar — gazorpinhas
 Source: https://sketchfab.com/3d-models/low-poly-classical-guitar-90ca0a9c525e47d48a68146fd7bd97e3

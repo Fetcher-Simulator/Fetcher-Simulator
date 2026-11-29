@@ -79,6 +79,10 @@ def export(name,objects,transform,sourceName):
         for index,old in enumerate(list(mesh.materials)):
             if old not in materials:materials[old]=material(old,sourceName,len(materials))
             mesh.materials[index]=materials[old]
+        if name=='acoustic' and original.name=='GRIFF_body_0':
+            # The source body is double-sided. Its back is also the visible
+            # inside wall when looking into the soundhole.
+            for body_material in mesh.materials:body_material.use_backface_culling=False
         for polygon in mesh.polygons:polygon.use_smooth=True
         visuals.append(obj)
     bpy.ops.object.select_all(action='DESELECT');root.select_set(True)
@@ -204,6 +208,7 @@ for name,item in plan.items():
         credits[-1]['changes']+=' Sheet texture adapted with OpenAI image generation through Codex: lyrics, printed credits, dedication and original title removed; title replaced with FETCHER; musical notation and aged-paper appearance retained.'
         credits[-1]['upstream']={'title':'Secret notebook from Paper Hospital map','author':'Neo_minigan','source':'https://sketchfab.com/3d-models/secret-notebook-from-paper-hospital-map-95ee39927f6e4e90b3b7ea5b38e7d1ae','authorUrl':'https://sketchfab.com/neominigan','licenseUrl':'https://creativecommons.org/licenses/by/4.0/'}
     if name=='drumkit':credits[-1]['changes']+=' Display plinth and loose spare cymbal omitted; dense hardware simplified for real-time use. Drums, cymbals, hi-hat and pedals retained.'
+    if name=='acoustic':credits[-1]['changes']+=' Preserved double-sided body rendering so the original soundhole shows the inside of the guitar.'
 old=args.output/'sketchfab-orchestra-report.json'
 previous=json.loads(old.read_text()) if args.only and old.exists() else {};previous.update(report)
 old.write_bytes((json.dumps(previous,indent=2)+'\n').encode())

@@ -12,6 +12,10 @@ report=json.loads((root/'sketchfab-orchestra-report.json').read_text());models={
 for p in sorted((root/'meshes').rglob('*.nif')):
     assert p.read_bytes().startswith(b'NetImmerse File Format, Version 4.0.0.2'),p
     stream=nif.NiStream();stream.load(p)
+    if p.stem=='acoustic':
+        body=next(o for o in stream.objects_of_type(nif.NiTriShape) if o.name=='CC_acoustic_GRIFF_body_0')
+        assert any(isinstance(prop,nif.NiStencilProperty) and prop.draw_mode==nif.NiStencilProperty.DrawMode.DRAW_BOTH
+                   for prop in body.properties),'the acoustic soundhole must show the inside of the body'
     shapes=list(stream.objects_of_type(nif.NiTriShapeData));triangles=sum(len(x.triangles) for x in shapes)
     assert 50<=triangles<=60000,p
     for shape in shapes:assert np.isfinite(shape.vertices).all(),p

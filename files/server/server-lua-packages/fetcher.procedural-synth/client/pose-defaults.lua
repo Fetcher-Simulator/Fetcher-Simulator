@@ -1,9 +1,9 @@
--- Approved in-game calibrations, updated 2026-11-09. Numeric data only.
+-- Approved in-game calibrations, updated 2026-11-10. Numeric data only.
 -- Offsets retain the package-37 reference frame; do not apply them twice.
 return {
     profiles={
         acoustic={
-            LTarget={-23.3073863983,17.1431082982,-4.00070323488},
+            LTarget={-19.2686357243,16.4398734177,-6.00070323488},
             RPole={3,1.26160337553,-0.6},
             RRotation={-35.0632911392,4.17721518987,-52.7848101266},
             RTarget={10.5573863983,18.5801687764,-6.01687763713},
@@ -269,5 +269,5 @@ return {
         },
     },
     referenceVersion=37,
-    version=93,
+    version=95,
 }

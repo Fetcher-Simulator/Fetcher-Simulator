@@ -5,8 +5,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 11719,
-      "sha256": "3697108232d439063e4f5bc9537d4db40eb4e92f08114c18f7d35feb6801caf3"
+      "bytes": 11815,
+      "sha256": "00a93593d628aaa9afdba2035d54e7c40db1f5a0e7ba6a1333e8cb686b4b0f69"
     },
     {
       "path": "conversion-report.json",
@@ -105,8 +105,8 @@
     },
     {
       "path": "meshes/fetcher/orchestra/acoustic.nif",
-      "bytes": 1173309,
-      "sha256": "c0abfab4f4fcee1e24a70a59b976d99ab484d5897f490e9a8133827d5da921d1"
+      "bytes": 1173377,
+      "sha256": "6fa1601f9faa2c89a6e9dc4a29ab900f7b84f17006390f1fd844b0a2d795ca28"
     },
     {
       "path": "meshes/fetcher/orchestra/bass.nif",
@@ -265,13 +265,13 @@
     },
     {
       "path": "ORCHESTRA-ASSETS.txt",
-      "bytes": 8791,
-      "sha256": "999f3943ee7cd5c8b75f710caad0e59a0a1cc807aac31e84665e62055f061ea6"
+      "bytes": 8887,
+      "sha256": "523fc548d93d7006262b516533011a6074a713bcf00f5c8451b0981a2de359c2"
     },
     {
       "path": "orchestra-report.json",
       "bytes": 6708,
-      "sha256": "f2376902e35bd6b3c10c8f0d9a003a45d1ab5d8d5ce3e6742ab8c7c94db84b20"
+      "sha256": "79f81e967a2e02abe8078d3d438f4327a7a6822a0dc6c10e15bd2eca78e28324"
     },
     {
       "path": "provenance.json",
@@ -285,13 +285,13 @@
     },
     {
       "path": "sketchfab-models.json",
-      "bytes": 10489,
-      "sha256": "0ad83f5efd59d2ba99a2882a981ab4fbfbb2eb85f68603567feac24a2d561d52"
+      "bytes": 10585,
+      "sha256": "003e7f7c531fe43abf7f890fc21be0d86731f0f46326effe23cf521944cf3988"
     },
     {
       "path": "sketchfab-orchestra-report.json",
       "bytes": 6708,
-      "sha256": "f2376902e35bd6b3c10c8f0d9a003a45d1ab5d8d5ce3e6742ab8c7c94db84b20"
+      "sha256": "79f81e967a2e02abe8078d3d438f4327a7a6822a0dc6c10e15bd2eca78e28324"
     },
     {
       "path": "stage-provenance.json",
