@@ -1,6 +1,6 @@
 manifestVersion: 3
 packageId: fetcher.yetanotherhud-mp-fix
-packageVersion: 1
+packageVersion: 2
 requiredOpenMWLuaApi: 144
 requiredMultiplayerLuaApi: 7
 dependencies: []
@@ -12,3 +12,4 @@ overrides:
     targetPolicy: if-present
     acceptedBaseHashes:
       - 1233fca9bb48ac2b92c601d568b30b6889fe989741d6aba9568b62156f31f768
+      - a1f99cd64953ee567967ebf13b5d475834a68af903db4ebfa72f8bb7ba1a2ad4
