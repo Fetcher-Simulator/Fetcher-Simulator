@@ -130,8 +130,6 @@ namespace MWRender
         }
         else
         {
-            auto segments = divideIntoSegments(mBounds, mMapWorldSize);
-
             auto fog = std::make_unique<ESM::FogState>();
 
             fog->mBounds.mMinX = mBounds.xMin();
@@ -142,23 +140,14 @@ namespace MWRender
             fog->mCenterX = mCenter.x();
             fog->mCenterY = mCenter.y();
 
-            fog->mFogTextures.reserve(segments.first * segments.second);
-
-            for (int x = 0; x < segments.first; ++x)
+            for (const auto& [coordinates, segment] : mInteriorSegments)
             {
-                for (int y = 0; y < segments.second; ++y)
-                {
-                    const auto it = mInteriorSegments.find(std::make_pair(x, y));
-                    if (it == mInteriorSegments.end())
-                        continue;
-                    const MapSegment& segment = it->second;
-                    if (!segment.mHasFogState)
-                        continue;
-                    ESM::FogTexture& texture = fog->mFogTextures.emplace_back();
-                    segment.saveFogOfWar(texture);
-                    texture.mX = x;
-                    texture.mY = y;
-                }
+                if (!segment.mHasFogState)
+                    continue;
+                ESM::FogTexture& texture = fog->mFogTextures.emplace_back();
+                segment.saveFogOfWar(texture);
+                texture.mX = coordinates.first;
+                texture.mY = coordinates.second;
             }
 
             cell->setFog(std::move(fog));
@@ -220,12 +209,22 @@ namespace MWRender
 
     osg::ref_ptr<osg::Texture2D> LocalMap::getMapTexture(int x, int y)
     {
-        auto& segments(mInterior ? mInteriorSegments : mExteriorSegments);
-        SegmentMap::iterator found = segments.find(std::make_pair(x, y));
-        if (found == segments.end())
-            return osg::ref_ptr<osg::Texture2D>();
-        else
-            return found->second.mMapTexture;
+        if (!mInterior)
+        {
+            const auto found = mExteriorSegments.find({ x, y });
+            return found == mExteriorSegments.end() ? osg::ref_ptr<osg::Texture2D>{} : found->second.mMapTexture;
+        }
+
+        MapSegment* segment = getInteriorSegment(x, y);
+        if (segment == nullptr)
+            return nullptr;
+        if (!segment->mMapTexture)
+        {
+            const auto pos = interiorMapToWorldPosition(0.5f, 0.5f, x, y);
+            setupRenderToTexture(x, y, pos.x(), pos.y(), { mInteriorNorth.x(), mInteriorNorth.y(), 0.0 },
+                mInteriorHeightRange.x(), mInteriorHeightRange.y());
+        }
+        return segment->mMapTexture;
     }
 
     osg::ref_ptr<osg::Texture2D> LocalMap::getFogOfWarTexture(int x, int y)
@@ -303,14 +302,14 @@ namespace MWRender
             return;
 
         mInterior = true;
+        mInteriorSegments.clear();
         mExteriorSegments.clear();
 
         mBounds = bounds;
 
         // Get the cell's NorthMarker rotation. This is used to rotate the entire map.
-        osg::Vec2f north = getNorthVector(cell);
-
-        mAngle = std::atan2(north.x(), north.y());
+        mInteriorNorth = getNorthVector(cell);
+        mAngle = std::atan2(mInteriorNorth.x(), mInteriorNorth.y());
 
         // Rotate the cell and merge the rotated corners to the bounding box
         osg::Vec2f origCenter(bounds.center().x(), bounds.center().y());
@@ -334,8 +333,7 @@ namespace MWRender
         // Apply a little padding
         mBounds.set(mBounds._min - osg::Vec3f(padding, padding, 0.f), mBounds._max + osg::Vec3f(padding, padding, 0.f));
 
-        float zMin = mBounds.zMin();
-        float zMax = mBounds.zMax();
+        mInteriorHeightRange.set(mBounds.zMin(), mBounds.zMax());
         mCenter = osg::Vec2f(mBounds.center().x(), mBounds.center().y());
 
         // If there is fog state in the CellStore (e.g. when it came from a savegame) we need to do some checks
@@ -384,48 +382,28 @@ namespace MWRender
             }
         }
 
-        osg::Vec2f min(mBounds.xMin(), mBounds.yMin());
-
-        osg::Quat cameraOrient(mAngle, osg::Vec3d(0, 0, -1));
-
-        auto segments = divideIntoSegments(mBounds, mMapWorldSize);
-        for (int x = 0; x < segments.first; ++x)
+        if (const ESM::FogState* fog = cell->getFog())
         {
-            for (int y = 0; y < segments.second; ++y)
+            const auto [width, height] = divideIntoSegments(mBounds, mMapWorldSize);
+            for (const ESM::FogTexture& texture : fog->mFogTextures)
             {
-                osg::Vec2f start
-                    = min + osg::Vec2f(static_cast<float>(mMapWorldSize * x), static_cast<float>(mMapWorldSize * y));
-                osg::Vec2f newcenter = start + osg::Vec2f(mMapWorldSize / 2.f, mMapWorldSize / 2.f);
-
-                osg::Vec2f a = newcenter - mCenter;
-                osg::Vec3f rotatedCenter = cameraOrient * (osg::Vec3f(a.x(), a.y(), 0));
-
-                osg::Vec2f pos = osg::Vec2f(rotatedCenter.x(), rotatedCenter.y()) + mCenter;
-
-                setupRenderToTexture(x, y, pos.x(), pos.y(), osg::Vec3f(north.x(), north.y(), 0.f), zMin, zMax);
-
-                auto coords = std::make_pair(x, y);
-                MapSegment& segment = mInteriorSegments[coords];
-                if (!segment.mFogOfWarImage)
-                {
-                    bool loaded = false;
-                    if (const ESM::FogState* fog = cell->getFog())
-                    {
-                        auto match = std::find_if(
-                            fog->mFogTextures.begin(), fog->mFogTextures.end(), [&](const ESM::FogTexture& texture) {
-                                return texture.mX == x - xOffset && texture.mY == y - yOffset;
-                            });
-                        if (match != fog->mFogTextures.end())
-                        {
-                            segment.loadFogOfWar(*match);
-                            loaded = true;
-                        }
-                    }
-                    if (!loaded)
-                        segment.initFogOfWar();
-                }
+                const int x = texture.mX + xOffset;
+                const int y = texture.mY + yOffset;
+                if (x >= 0 && x < width && y >= 0 && y < height)
+                    mInteriorSegments[{ x, y }].loadFogOfWar(texture);
             }
         }
+    }
+
+    LocalMap::MapSegment* LocalMap::getInteriorSegment(int x, int y)
+    {
+        const auto [width, height] = divideIntoSegments(mBounds, mMapWorldSize);
+        if (x < 0 || x >= width || y < 0 || y >= height)
+            return nullptr;
+        auto& segment = mInteriorSegments[{ x, y }];
+        if (!segment.mFogOfWarImage)
+            segment.initFogOfWar();
+        return &segment;
     }
 
     void LocalMap::worldToInteriorMapPosition(osg::Vec2f pos, float& nX, float& nY, int& x, int& y) const
@@ -452,10 +430,11 @@ namespace MWRender
 
     bool LocalMap::isPositionExplored(float nX, float nY, int x, int y)
     {
-        auto& segments(mInterior ? mInteriorSegments : mExteriorSegments);
-        const MapSegment& segment = segments[std::make_pair(x, y)];
-        if (!segment.mFogOfWarImage)
+        const auto& segments = mInterior ? mInteriorSegments : mExteriorSegments;
+        const auto it = segments.find({ x, y });
+        if (it == segments.end() || !it->second.mFogOfWarImage)
             return false;
+        const auto& segment = it->second;
 
         nX = std::clamp(nX, 0.f, 1.f);
         nY = std::clamp(nY, 0.f, 1.f);
@@ -526,13 +505,18 @@ namespace MWRender
                 int texX = x + mx;
                 int texY = y + my * -1;
 
-                auto& segments(mInterior ? mInteriorSegments : mExteriorSegments);
-                MapSegment& segment = segments[std::make_pair(texX, texY)];
-
-                if (!segment.mFogOfWarImage || !segment.mMapTexture)
+                MapSegment* segment;
+                if (mInterior)
+                    segment = getInteriorSegment(texX, texY);
+                else
+                {
+                    const auto it = mExteriorSegments.find({ texX, texY });
+                    segment = it != mExteriorSegments.end() && it->second.mMapTexture ? &it->second : nullptr;
+                }
+                if (!segment || !segment->mFogOfWarImage)
                     continue;
 
-                std::uint32_t* data = reinterpret_cast<std::uint32_t*>(segment.mFogOfWarImage->data());
+                std::uint32_t* data = reinterpret_cast<std::uint32_t*>(segment->mFogOfWarImage->data());
                 bool changed = false;
                 for (int texV = 0; texV < sFogOfWarResolution; ++texV)
                 {
@@ -556,8 +540,8 @@ namespace MWRender
 
                 if (changed)
                 {
-                    segment.mHasFogState = true;
-                    segment.mFogOfWarImage->dirty();
+                    segment->mHasFogState = true;
+                    segment->mFogOfWarImage->dirty();
                 }
             }
         }

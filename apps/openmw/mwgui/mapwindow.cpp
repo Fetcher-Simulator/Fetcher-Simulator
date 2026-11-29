@@ -450,37 +450,8 @@ namespace MWGui
 
         mActiveCell = &cell;
 
-        constexpr auto resetEntry = [](MapEntry& entry, bool visible, const MyGUI::IntPoint* position) {
-            entry.mMapWidget->setVisible(visible);
-            entry.mFogWidget->setVisible(visible);
-            if (position)
-            {
-                entry.mMapWidget->setPosition(*position);
-                entry.mFogWidget->setPosition(*position);
-            }
-            entry.mMapWidget->setRenderItemTexture(nullptr);
-            entry.mFogWidget->setRenderItemTexture(nullptr);
-            entry.mMapTexture.reset();
-            entry.mFogTexture.reset();
-        };
-
-        std::size_t usedEntries = 0;
-        for (int cx = mGrid.left; cx <= mGrid.right; ++cx)
-        {
-            for (int cy = mGrid.top; cy <= mGrid.bottom; ++cy)
-            {
-                MapEntry& entry = usedEntries < mMaps.size() ? mMaps[usedEntries] : addMapEntry();
-                entry.mCellX = cx;
-                entry.mCellY = cy;
-                MyGUI::IntPoint position = getPosition(cx, cy, 0, 0);
-                resetEntry(entry, true, &position);
-                ++usedEntries;
-            }
-        }
-        for (std::size_t i = usedEntries; i < mMaps.size(); ++i)
-        {
-            resetEntry(mMaps[i], false, nullptr);
-        }
+        mInteriorEntryGrid = { 0, 0, -1, -1 };
+        setMapEntryGrid(cell.isExterior() ? mGrid : mInteriorEntryGrid);
 
         if (prevGrid.width() != mGrid.width() || prevGrid.height() != mGrid.height())
             updateLocalMap();
@@ -613,8 +584,66 @@ namespace MWGui
         return !coord.intersect(croppedCoord);
     }
 
+    void LocalMapBase::setMapEntryGrid(const MyGUI::IntRect& grid)
+    {
+        const int size = static_cast<int>(std::ceil(getWidgetSize()));
+        const auto resetEntry = [](MapEntry& entry, bool visible) {
+            entry.mMapWidget->setRenderItemTexture(nullptr);
+            entry.mFogWidget->setImageTexture({});
+            entry.mFogWidget->setRenderItemTexture(nullptr);
+            entry.mMapTexture.reset();
+            entry.mFogTexture.reset();
+            entry.mMapWidget->setVisible(visible);
+            entry.mFogWidget->setVisible(visible);
+        };
+
+        std::size_t usedEntries = 0;
+        for (int x = grid.left; x <= grid.right; ++x)
+        {
+            for (int y = grid.top; y <= grid.bottom; ++y)
+            {
+                MapEntry& entry = usedEntries < mMaps.size() ? mMaps[usedEntries] : addMapEntry();
+                ++usedEntries;
+                entry.mCellX = x;
+                entry.mCellY = y;
+                const MyGUI::IntPoint position = getPosition(x, y, 0, 0);
+                entry.mMapWidget->setCoord({ position, { size, size } });
+                entry.mFogWidget->setCoord({ position, { size, size } });
+                resetEntry(entry, true);
+            }
+        }
+        for (std::size_t i = usedEntries; i < mMaps.size(); ++i)
+            resetEntry(mMaps[i], false);
+    }
+
+    void LocalMapBase::updateInteriorMapEntries()
+    {
+        const auto size = mLocalMap->getSize();
+        const auto offset = mLocalMap->getViewOffset();
+        const float tileSize = getWidgetSize();
+        // Get only the tiles under the viewport, including a pixel for rounded widget positions.
+        const MyGUI::IntRect visibleGrid{
+            std::max(mGrid.left, mGrid.left + static_cast<int>(std::floor((-offset.left - 1) / tileSize))),
+            std::max(mGrid.top, mGrid.bottom - static_cast<int>(std::floor((size.height - offset.top) / tileSize))),
+            std::min(mGrid.right, mGrid.left + static_cast<int>(std::floor((size.width - offset.left) / tileSize))),
+            std::min(mGrid.bottom, mGrid.bottom - static_cast<int>(std::floor((-offset.top - 1) / tileSize))),
+        };
+        if (mInteriorEntryGrid != visibleGrid)
+        {
+            setMapEntryGrid(visibleGrid);
+            mInteriorEntryGrid = visibleGrid;
+        }
+    }
+
     void LocalMapBase::updateRequiredMaps()
     {
+        if (!mActiveCell->isExterior())
+        {
+            if (!mLocalMap->getInheritedVisible())
+                return;
+            updateInteriorMapEntries();
+        }
+
         bool needRedraw = false;
         for (MapEntry& entry : mMaps)
         {
@@ -657,7 +686,8 @@ namespace MWGui
                 needRedraw = true;
                 // Newly uncovered chunk, make sure to draw door markers right away instead of waiting for a cell
                 // transition
-                mNeedDoorMarkersUpdate = true;
+                if (mActiveCell->isExterior())
+                    mNeedDoorMarkersUpdate = true;
             }
         }
         if (needRedraw)

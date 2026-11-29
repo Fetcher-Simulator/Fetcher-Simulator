@@ -190,6 +190,9 @@ namespace MWGui
         float mLastDirectionY = 0.f;
 
     private:
+        MyGUI::IntRect mInteriorEntryGrid{ 0, 0, -1, -1 };
+        void setMapEntryGrid(const MyGUI::IntRect& grid);
+        void updateInteriorMapEntries();
         void updateDoorMarkers();
     };
 

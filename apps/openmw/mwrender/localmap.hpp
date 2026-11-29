@@ -49,8 +49,7 @@ namespace MWRender
         void clear();
 
         /**
-         * Request a map render for the given cell. Render textures will be immediately created and can be retrieved
-         * with the getMapTexture function.
+         * Prepare the map for the given cell. Interior tiles are rendered as they are requested by getMapTexture.
          */
         void requestMap(const MWWorld::CellStore* cell);
 
@@ -137,6 +136,7 @@ namespace MWRender
         typedef std::map<std::pair<int, int>, MapSegment> SegmentMap;
         SegmentMap mExteriorSegments;
         SegmentMap mInteriorSegments;
+        MapSegment* getInteriorSegment(int x, int y);
 
         int mMapResolution;
 
@@ -159,6 +159,8 @@ namespace MWRender
 
         osg::BoundingBox mBounds;
         osg::Vec2f mCenter;
+        osg::Vec2f mInteriorNorth;
+        osg::Vec2f mInteriorHeightRange;
         bool mInterior;
 
         std::uint8_t getExteriorNeighbourFlags(int cellX, int cellY) const;
