@@ -773,7 +773,8 @@ namespace MWRender
                     const int kind = meshKinds[part];
                     if (part == ESM::PRT_Tail && !mNpc->mAppearance.tail)
                         continue;
-                    if (kind >= 2 && !mNpc->mAppearance.parts[kind].empty())
+                    // Appearance skin overrides use third-person meshes.
+                    if (mViewMode != VM_FirstPerson && kind >= 2 && !mNpc->mAppearance.parts[kind].empty())
                         bodypart = MWBase::Environment::get().getESMStore()->get<ESM::BodyPart>().search(
                             mNpc->mAppearance.parts[kind]);
                 }
