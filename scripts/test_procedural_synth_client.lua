@@ -1106,6 +1106,14 @@ do
     local targets,routes={},{};for n=1,32 do targets[n]={kind='npc',mpNum=1000+n,refId='fetcher_synth_bard_1_'..n,instrument='drum'};routes[n]=n end
     handler{version=1,op='bandSetup',id=setup.id,epoch=setup.epoch,requestId=setup.requestId,restage=false,targets=targets,routes=routes}
     check(not w.bandSetup and w.project.tracks[32].output.slot==32,'matching setup response routes the last track as well as the first')
+    now=now+.01;lastStudio:frame(now);button('NPC / drum v').events.mouseClick()
+    popup=lastStudio.dropdown
+    popup.field.layout.events.textChanged('drum')
+    local active=popup.rows[1].layout.content[1].props
+    check(active.text=='> drum' and active.textColor[1]<.1,'highlighted instrument has a dark caption on the teal background')
+    popup.field.layout.events.textChanged('clarinet');popup.rows[1].layout.events.mouseClick()
+    check(w.project.band[1].target.instrument=='clarinet' and w.project.tracks[1].output.slot==1 and not w.project.autoBand,
+        'member instrument picker changes the instrument in place and retains the output')
     w.page='drums';w.revision=w.revision+1;now=now+.01;lastStudio:frame(now)
     button('Lanes 1-8 v').events.mouseClick();lastStudio.dropdown.rows[4].layout.events.mouseClick();now=now+.01;lastStudio:frame(now)
     check(w.drumPage==3 and button('Lanes 25-32 v'),'last drum-lane page selectable')

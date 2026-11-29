@@ -55,7 +55,7 @@ end
 function W:clampPages(reset)
     local drums=0;for _,t in ipairs(self.project.tracks) do if t.kind=='drum' then drums=drums+1 end end
     for _,key in ipairs{'songPage','mixerPage','arrangePage','bandPage','memberPage','drumPage'} do
-        local count=key=='drumPage' and drums or #self.project.tracks
+        local count=key=='memberPage' and format.maxMembers or key=='drumPage' and drums or #self.project.tracks
         self[key]=reset and 0 or math.max(0,math.min(self[key] or 0,math.ceil(count/8)-1))
     end
 end
@@ -365,15 +365,34 @@ function W:setAudition(index)
     self.revision=self.revision+1;return true
 end
 function W:stageDescription()
-    local description={midi=self.project.midi,leaderPlays=self.project.leaderPlays~=false,stageLayout=self.project.stageLayout or 'standing',formation=copy(self.project.formation),tracks={}}
+    local description={midi=self.project.midi,leaderPlays=self.project.leaderPlays~=false,tracks={}}
     for index,t in ipairs(self.project.tracks) do description.tracks[index]={kind=t.kind,instrument=t.instrument,
-        sourceRole=t.sourceRole,followPrograms=t.followPrograms,presetId=t.presetId,params=copy(t.params)} end
+        sourceRole=t.sourceRole,sourceProgram=t.sourceProgram,followPrograms=t.followPrograms,presetId=t.presetId,params=copy(t.params)} end
     return description
 end
+function W:boundStage()
+    local stage={layout=self.project.stageLayout or 'standing',formation=format.formation(self.project.formation),members={}}
+    for slot,member in ipairs(self.project.band) do
+        if member.target and member.target.kind=='npc' then stage.members[slot]=format.targetKey(member.target) end
+    end
+    if next(stage.members) then return stage end
+end
+function W:manualBand()
+    if self.project.autoBand then return false end
+    for _,member in ipairs(self.project.band) do if member.target then return true end end
+    return false
+end
+function W:bandEditable()
+    if not self.bandSetup and not self.recording and not self.failedTake then return true end
+    self.cb.message('Finish the current stage setup or take before changing the band.')
+    return false
+end
 function W:setAutoBand(enabled)
+    if not self:bandEditable() then return false end
     self.project.autoBand=enabled==true;self.managedProject=nil;self:touch('autoBand');return true
 end
 function W:setLeaderPlays(enabled)
+    if not self:bandEditable() then return false end
     self:stop(true);self.project.leaderPlays=enabled==true;self.managedProject=nil;self:configureBand();self:touch('leaderPlays');return true
 end
 function W:setConductor(enabled)
@@ -386,25 +405,34 @@ function W:setConductor(enabled)
     return true
 end
 function W:setStageLayout(layout)
-    if layout~='standing' and layout~='seated' then return false end
-    self:stop(true);self.project.stageLayout=layout;self.managedProject=nil;self:touch('stageLayout');return true
+    if layout~='standing' and layout~='seated' or not self:bandEditable() then return false end
+    self:stop(true);self.project.stageLayout=layout;self:touch('stageLayout');return true
 end
 function W:setFormation(value,key,quiet)
     if self.bandSetup or self.recording or self.failedTake then self.cb.message('Finish the current stage setup or recording before changing formation.');return false end
     local valid=format.formation(value);if not valid then return false end
     if equal(valid,format.formation(self.project.formation)) then return true end
-    self.project.formation=valid;self.managedProject=nil;self:touch('formation:'..(key or 'preset'),quiet);return true
+    self.project.formation=valid;self:touch('formation:'..(key or 'preset'),quiet);return true
 end
-function W:setupNpcBand(restage,resume,clear)
+function W:setupNpcBand(restage,resume,clear,hireSlot,hireInstrument)
     if self.recording or self.failedTake then self.cb.message('Keep or cancel the take before setting up NPCs.');return false end
     if not self.cb.setupBand then return false end
     if self.bandSetup then self.cb.message('NPC stage setup is still running.');return false end
+    restage=restage or not clear and self:manualBand()
+    if hireSlot and (not self.project.band[hireSlot] or self.project.band[hireSlot].target or not format.instruments[hireInstrument]) then return false end
+    if restage and not hireSlot and not self:boundStage() then self.cb.message('Bind or hire NPCs before staging.');return false end
     if not restage and not clear and #self.project.tracks==0 then self.cb.message('Create or import song parts first.');return false end
-    if not restage and not clear and not self.project.autoBand then self:setAutoBand(true) end
+    local project
+    if restage then
+        project={band=format.band(self.project.band),stageLayout=self.project.stageLayout,formation=format.formation(self.project.formation)}
+    elseif not clear then
+        project=format.project(self.project)
+    end
+    if not clear and not project then return false end
     if not restage then self.managedProject=nil end
     self:stop(true);self.bandSetupSerial=(self.bandSetupSerial or 0)+1
-    self.bandSetup={requestId=self.bandSetupSerial,generation=self.generation,document=self.project,at=self.cb.now(),restage=restage==true,clear=clear==true,resume=resume}
-    self.cb.setupBand(self.bandSetupSerial,restage==true,not restage and not clear and format.project(self.project) or nil,clear==true)
+    self.bandSetup={requestId=self.bandSetupSerial,generation=self.generation,document=self.project,at=self.cb.now(),restage=restage==true,clear=clear==true,resume=resume,hireSlot=hireSlot,hireInstrument=hireInstrument}
+    self.cb.setupBand(self.bandSetupSerial,restage==true,project,clear==true,hireSlot,hireInstrument)
     self.revision=self.revision+1;return true
 end
 function W:receiveBandSetup(data)
@@ -416,7 +444,31 @@ function W:receiveBandSetup(data)
         self.cb.message(tostring(data.error));return false
     end
     if data.restage~=pending.restage or (data.clear==true)~=pending.clear then return false end
-    if pending.restage then self.cb.message('NPC formation faces your captured leader position.');return true end
+    if pending.generation~=self.generation or pending.document~=self.project then
+        self.cb.message('The song changed during NPC setup. Stage the current lineup again.');return false
+    end
+    if pending.restage then
+        local candidate=copy(self.project);local seen={}
+        if type(data.targets)~='table' or type(data.slots)~='table' or #data.targets~=#data.slots or #data.targets>format.maxMembers then return false end
+        for index,value in ipairs(data.targets) do
+            local slot=data.slots[index];local member=candidate.band[slot];local target=format.target(value)
+            if not member or seen[slot] or not target or target.kind~='npc' then return false end
+            if slot==pending.hireSlot then
+                if member.target or target.instrument~=pending.hireInstrument then return false end
+                if member.name=='Member '..slot then member.name=(format.instrumentNames[target.instrument] or target.instrument)..' '..slot end
+                candidate.autoBand=false
+            elseif not member.target or member.target.kind~='npc' or target.instrument~=member.target.instrument then return false end
+            member.target=target;seen[slot]=true
+        end
+        for slot,member in ipairs(candidate.band) do
+            if (slot==pending.hireSlot or member.target and member.target.kind=='npc') and not seen[slot] then return false end
+        end
+        if not equal(candidate,self.project) and not require(prefix..'client.arrangement').commitProject(self,candidate) then return false end
+        self.stagedBand=self:boundStage();self:configureAll()
+        self.cb.message('NPC formation ready. Track routing kept.')
+        if pending.resume then return self:play(pending.resume.mode,pending.resume.beat,pending.resume.full) end
+        return true
+    end
     if pending.clear then
         local candidate=copy(self.project);candidate.autoBand=false
         local slots={};for slot,member in ipairs(candidate.band) do
@@ -427,37 +479,43 @@ function W:receiveBandSetup(data)
         self.managedProject=nil;self:configureAll()
         self.cb.message('Owned NPCs removed: '..(data.removed or 0)..'. Kept busy/unavailable: '..(data.retained or 0)..'.');return true
     end
-    if pending.generation~=self.generation or pending.document~=self.project then
-        self.cb.message('The song changed during NPC setup. Hired performers remain yours; run Auto NPC band again.');return false
-    end
     local routes=format.routes(data.routes)
     if type(data.targets)~='table' or #data.targets>format.maxMembers or not routes or #routes~=#self.project.tracks then return false end
     local candidate=copy(self.project);candidate.band=format.band();candidate.autoBand=true;local seen={}
     for index,value in ipairs(data.targets) do
         local target=format.target(value)
         if not target or target.kind~='npc' or seen[target.mpNum] then return false end
-        seen[target.mpNum]=true;candidate.band[index].name=target.instrument..' '..index;candidate.band[index].target=target
+        seen[target.mpNum]=true
+        local old=self.project.band[index]
+        if old.target and old.target.kind=='npc' and old.target.instrument==target.instrument then
+            candidate.band[index]=copy(old)
+        else
+            candidate.band[index].name=target.instrument..' '..index
+        end
+        candidate.band[index].target=target
     end
     for index,track in ipairs(candidate.tracks) do
         if routes[index]>#data.targets then return false end
         track.output={kind='keyboard',slot=routes[index]}
     end
     if not require(prefix..'client.arrangement').commitProject(self,candidate) then return false end
-    self.memberPage=0;self.bandPage=0;self.managedProject=self:stageDescription();self:configureAll()
+    self.memberPage=0;self.bandPage=0;self.managedProject=self:stageDescription();self.stagedBand=self:boundStage();self:configureAll()
     self.cb.message('Band ready: '..#candidate.tracks..' parts / '..#data.targets..' NPCs. Drum lanes share a drummer; leader output uses this keyboard.')
-    if pending.resume then return self:play(pending.resume) end
+    if pending.resume then return self:play(pending.resume.mode,pending.resume.beat,pending.resume.full) end
     return true
 end
 function W:setOutput(index,slot)
     local t=self.project.tracks[index]
     if not t or type(slot)~='number' or slot%1~=0 or slot<0 or slot>format.maxMembers then return false end
+    if not self:bandEditable() then return false end
+    if (t.output.slot or 0)==slot and not self.project.autoBand then return true end
     self:stop(true);self.project.autoBand=false;t.output={kind='keyboard',slot=slot};self:configureBand();self:touch('output:'..index);return true
 end
 function W:setStageInstrument(index,instrument)
-    if not self.project.tracks[index] or not format.instruments[instrument] then return false end
+    if not self.project.tracks[index] or not format.instruments[instrument] or not self:bandEditable() then return false end
     local p=copy(self.project);local t=p.tracks[index];t.instrument=instrument
     local member=p.band[t.output.slot or 0]
-    if member and member.target and (member.target.kind=='npc' or member.target.kind=='player') then member.target.instrument=instrument end
+    if member and member.target and member.target.kind=='npc' then member.target.instrument=instrument;p.autoBand=false end
     if not require(prefix..'client.arrangement').commitProject(self,p) then return false end
     self:stop(true);self:configureAll();return true
 end
@@ -473,7 +531,19 @@ end
 function W:setMember(slot,member)
     if not self.project.band[slot] then return false end
     local band=copy(self.project.band);member=copy(member);member.mixer=member.mixer or band[slot].mixer;band[slot]=member;band=format.band(band);if not band then return false end
-    if not equal(band[slot].target,self.project.band[slot].target) then self:stop(true);self.project.autoBand=false end
+    if not equal(band[slot].target,self.project.band[slot].target) then
+        if not self:bandEditable() then return false end
+        local target=band[slot].target
+        if target and target.kind=='npc' then
+            for n,other in ipairs(band) do
+                if n~=slot and other.target and other.target.kind=='npc' and other.target.refId==target.refId then
+                    self.cb.message('That NPC is already assigned to member '..n..'. Route tracks to that member instead.')
+                    return false
+                end
+            end
+        end
+        self:stop(true);self.project.autoBand=false
+    end
     self.project.band=band;self:configureBand();self:touch('member:'..slot,true);return true
 end
 function W:configureAll()
@@ -1022,11 +1092,14 @@ function W:load(project)
     self.clipEdit=nil;self.regionIndex=nil;self.regionSelection=nil;self.managedProject=nil
     if self.library then self.library:detach() end
     self.project=valid;self.checkpoint=copy(valid);self.undoStack={};self.redoStack={};self.lastEditKey=nil;self.noteSelection={};self.noteCache={};self.cursorBeat=nil;self:cacheSpans();self.selected=1;self.bar=0;self.rollStart=0;self:clampPages(true);self.dirty=false;self.revision=self.revision+1;self.generation=self.generation+1;self:configureAll()
+    self.stagedBand=nil
+    if valid.autoBand and self:boundStage() then self.managedProject=self:stageDescription() end
     if self:needsMidi() and not self.song then self.cb.importMidi(valid.midi) end
     return true
 end
 function W:save()
     self:endAutomationWrite()
+    if self.bandSetup then self.cb.message('Wait for NPC stage setup before saving.');return false end
     if self.recording then self.cb.message('Keep or cancel the take before saving.');return false end
     self.lastEditKey=nil
     local p=format.project(self.project)
@@ -1068,7 +1141,10 @@ function W:play(mode,fromBeat,full)
     if mode=='song' and not self.cb.schedule then
         for _,t in ipairs(self.project.tracks) do if t.edited then self.cb.message('Edited MIDI requires native Studio playback.');return false end end
     end
-    if self.project.autoBand and not equal(self.managedProject,self:stageDescription()) then return self:setupNpcBand(false,mode) end
+    local resume={mode=mode,beat=fromBeat,full=full}
+    if self.project.autoBand and not equal(self.managedProject,self:stageDescription()) then return self:setupNpcBand(false,resume) end
+    local stage=self:boundStage()
+    if self.cb.setupBand and stage and not equal(self.stagedBand,stage) then return self:setupNpcBand(true,resume) end
     if mode=='clips' and self:clipLoopExtent()>self.project.length+1e-7 then
         self.cb.message('Play clips uses the shared '..(self.project.length/16)..'-bar loop; longer notes/placed clips are outside it. Use Fit clips or Play song.')
     end

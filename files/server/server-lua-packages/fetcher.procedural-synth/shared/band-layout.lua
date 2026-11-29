@@ -78,12 +78,14 @@ function M.section(instrument)
     return ({violin='strings',cello='strings',flute='winds',clarinet='winds',trumpet='brass',keyboard='keys',
         drum='percussion',drumkit='percussion',timpani='percussion'})[instrument] or 'rhythm'
 end
-function M.bound(band,accept)
+function M.bound(band,accept,hireSlot,hireInstrument,includeDuplicates)
     local out={};local seen={}
     for slot,member in ipairs(band or {}) do local t=member.target
-        if t and t.kind=='npc' and not seen[t.mpNum] and (not accept or accept(t)) then
-            out[#out+1]={target=t,instrument=t.instrument,slot=slot,name=member.name};seen[t.mpNum]=true
-            if t.instrument=='drumkit' then out.wideSpacing=true end
+        if slot==hireSlot or t and t.kind=='npc' and (includeDuplicates or not seen[t.refId]) and (not accept or accept(t)) then
+            local instrument=t and t.instrument or hireInstrument
+            out[#out+1]={target=t,instrument=instrument,slot=slot,name=member.name}
+            if t then seen[t.refId]=true end
+            if instrument=='drumkit' then out.wideSpacing=true end
         end
     end;return out
 end

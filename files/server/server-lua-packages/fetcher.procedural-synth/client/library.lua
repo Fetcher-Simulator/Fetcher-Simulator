@@ -31,6 +31,7 @@ function L:continue(saved)
 end
 function L:save(asNew,name)
     self.w:endAutomationWrite()
+    if self.w.bandSetup then self:changed('Wait for NPC stage setup before saving.');self.cb.message(self.status);return false end
     if self.w.recording or self.w.failedTake then self:changed('Keep or cancel the take before saving.');return false end
     local project=format.project(self.w.project);if not project then self:changed('Invalid project; save cancelled.');return false end
     if name then project.name=name end
@@ -42,6 +43,7 @@ function L:save(asNew,name)
             self.w.dirty=false
         end
         self:changed(same and 'Project saved.' or 'Snapshot saved; newer edits remain unsaved.')
+        if self.w.page=='band' or self.w.page=='formation' then self.cb.message(self.status) end
         self:continue(same)
     end)
 end

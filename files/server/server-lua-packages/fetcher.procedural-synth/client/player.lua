@@ -339,10 +339,10 @@ makeWorkstation=function(i)
         end,
         refreshBand=function() i.bandSignature=nil;i.workstation:configureBand();send('roster') end,
         refreshTargets=function() send('roster') end,
-        hire=function(slot) send('hire',{slot=slot}) end,
-        setupBand=function(requestId,restage,project,clear)
+        setupBand=function(requestId,restage,project,clear,hireSlot,hireInstrument)
             local document=i.workstation.project
-            local message={requestId=requestId,project=project,stageLayout=document.stageLayout or 'standing',formation=restage and Project.formation(document.formation) or nil}
+            local message={requestId=requestId,project=not restage and project or nil,band=restage and project.band or nil,
+                stageLayout=document.stageLayout or 'standing',formation=restage and project.formation or nil,hireSlot=hireSlot,instrument=hireInstrument}
             local op=clear and 'clearBand' or restage and 'stageBand' or 'autoBand'
             if clear then send(op,message);return end
             local position=self.position;local _,yaw=self.rotation:getAnglesXZ()
@@ -355,7 +355,7 @@ makeWorkstation=function(i)
                     anchor={x=p.x-math.sin(rz)*50,y=p.y-math.cos(rz)*50,z=p.z,rz=rz}
                 end
             end
-            local plan=restage and stageLayout.bound(document.band) or stageLayout.plan(document)
+            local plan=restage and stageLayout.bound(project.band,nil,hireSlot,hireInstrument,true) or stageLayout.plan(project)
             local count=#plan;local wide=plan.wideSpacing
             local home=i.source.position;if home then home={x=home.x,y=home.y,z=home.z} end
             i.stageCheck=StagePreflight.new(anchor,count,function(ground,error)

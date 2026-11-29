@@ -1562,8 +1562,8 @@ The server hires or reuses the required owned NPCs, up to 32, places a grid ahea
 of the leader, and turns each performer toward the captured leader position. Use clear,
 level ground with enough room: floor and obstruction preflight rejects unsafe
 footprints. NPCs retain their chosen posture when playback stops. Walking away does not move the stage;
-**Restage grid** explicitly moves the bound formation. Members and tracks have
-separate eight-row pages.
+**Formation → Restage bound NPCs** explicitly moves the current lineup. Members
+and tracks have separate eight-row pages.
 
 **Leader plays: On** reserves a compatible keyboard group for the owner's placed
 keyboard. If no keyboard group exists, the first melodic group (or percussion
@@ -1571,12 +1571,19 @@ for an all-drum song) plays there instead. With the Yamaha stand, setup aligns
 the leader on its playing side; note-driven arm, wrist and finger motion runs
 for the owner and observers. Turn this off to conduct an entirely NPC lineup.
 
-Auto setup enables the saved **Auto manage** setting. Play rebuilds a changed
+Auto setup enables the saved **Auto routing** setting. Play rebuilds a changed
 song's required lineup before starting and removes surplus owned hires, including
 older unbound ones. Stop keeps the formation ready. Finish, disconnect or losing
 the editor session removes its managed NPCs; another active band's claimed NPCs
 are preserved. **Remove owned NPCs** also removes unbound hires and disables auto
-management. Manual output/binding changes turn auto management off. Automatic
+management. Manual output, binding or NPC instrument changes turn auto routing
+off and expose **Stage current lineup**. Click a bound NPC's instrument to change
+it in place. To add a performer, click **Bind performer**, choose **Hire an NPC
+and choose its instrument**, then assign tracks to that member under **Track
+outputs**. New hires use the current formation. Save the named project to keep
+the routing, member settings and formation. Reopen it from **Projects** and use
+**Play song** or stage it to restore any previously removed performers.
+Automatic
 routing supports Undo; world spawning/removal/alignment is not undone, and a
 managed song recreates missing performers on the next setup/play.
 

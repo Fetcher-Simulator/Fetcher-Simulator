@@ -49,7 +49,8 @@ package.loaded[prefix..'client.midi']=dofile(root..'client/midi.lua');package.lo
 local stopped,staged=0,0;local W=dofile(root..'client/workstation.lua');local w=W.new{panic=function() stopped=stopped+1 end,message=function() end,configure=function() end,setupBand=function() staged=staged+1 end}
 w:add('piano');w.playing=true;w.native=true;local before=stopped
 check(w:setFormation(p.formation,'preset') and w.playing and stopped==before and staged==0,'preview edits leave actual performers/audio untouched')
-local saved=F.project(w.project);check(saved.formation.preset=='sections' and w:stageDescription().formation.spacing==1.2,'saved settings participate in managed-stage invalidation')
+local saved=F.project(w.project);check(saved.formation.preset=='sections' and saved.formation.spacing==1.2
+ and not w:stageDescription().formation,'formation persists independently of automatic track grouping')
 check(w:undo() and not w.project.formation and w:redo() and w.project.formation.preset=='sections','formation edits have project Undo/Redo')
 w.bandSetup={};check(not w:setFormation{preset='arc',spacing=1,depth=1,distance=1},'in-flight stage geometry cannot change');w.bandSetup=nil
 w.recording={};check(not w:setFormation{preset='arc',spacing=1,depth=1,distance=1},'recording keeps a stable document');w.recording=nil

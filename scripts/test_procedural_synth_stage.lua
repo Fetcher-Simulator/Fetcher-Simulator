@@ -231,4 +231,52 @@ do
  check(Layout.cellAt('A',{x=99999,y=99999})=='A' and not Layout.sameWorld('A','B') and not Layout.sameWorld(nil,nil),'interiors and missing cells remain isolated')
  leader.position=old;leader.cell=oldCell;mp.getObjectByMpNum=oldHome
 end
-print('PASS orchestra formation, full-kit grouping/spacing, 32-part routing, restaging, failure recovery, Undo and stand controller; '..checks..' assertions')
+do
+ local manual={id=900,epoch=1,owner=1,characterId=900,cell='A',band=Format.band()};sessions[manual.id]=manual
+ local w=Workstation.new{configure=function() end,panic=function() end,message=function() end,now=function() return now end,
+  band=function(band) manual.band=band end,setupBand=function(id,restage,p,clear,hireSlot,hireInstrument)
+   p.hireSlot,p.hireInstrument=hireSlot,hireInstrument
+   local plan=Layout.bound(p.band,nil,hireSlot,hireInstrument,true)
+   local heights={};for n=1,#plan do heights[n]=leader.position.z+n end
+   assert(S:begin(manual,p,id,sessions,restage,clear,{anchor=copy(leader.position),heights=heights}))
+  end}
+ local function complete()
+  local id=w.bandSetup.requestId;pump()
+  for n=#sent,1,-1 do local data=sent[n].data
+   if data.op=='bandSetup' and data.id==manual.id and data.requestId==id then return w:receiveBandSetup(data),data end
+  end
+ end
+ w:newSong(120,4,4,8);w:addPart('keys')
+ check(w:setupNpcBand(true,nil,false,2,'cello') and complete(),'hire selects the requested slot and instrument')
+ local first=w.project.band[2].target
+ local m=w.project.band[2];m=copy(m);m.name='Cellist';m.level=.55;m.mixer.ratio=4
+ check(w:setMember(2,m) and w:setOutput(1,2),'member mix and first output can be edited independently')
+ check(w:setupNpcBand(true,nil,false,17,'trumpet') and complete(),'second hire uses the sparse member slot and restages both actors')
+ local second=w.project.band[17].target
+ local a,b=actors[first.mpNum].position,actors[second.mpNum].position
+ check(first.mpNum==w.project.band[2].target.mpNum and (a.x-b.x)^2+(a.y-b.y)^2>=139.99^2,
+  'adding a member places both NPCs at distinct grid locations')
+ check(not w:setMember(1,{name='Duplicate',level=1,mute=false,target=first}),'the same NPC cannot be bound to two slots')
+ check(w:setOutput(2,17) and w:setStageInstrument(2,'clarinet'),'assign second part and switch the instrument on its bound actor')
+ check(w:setStageLayout('seated') and w:setFormation{preset='arc',spacing=1.25,depth=1.1,distance=1},'edit saved stage settings')
+ check(w:setupNpcBand(false) and w.bandSetup.restage and complete(),'Auto action in manual mode stages the existing lineup')
+ check(w.project.tracks[1].output.slot==2 and w.project.tracks[2].output.slot==17 and w.project.band[17].target.instrument=='clarinet'
+  and w.project.band[17].target.mpNum==second.mpNum,'staging keeps both track outputs and the reassigned instrument')
+ local lib=require('procedural_synth_library')(mp,Format)
+ local saved=lib.handle(900,{op='libSave',requestId=1,projectId=0,saveRevision=1,project=w.project})
+ S:prune(manual,{},sessions)
+ check(not actors[first.mpNum] and not actors[second.mpNum],'previous session removes the actual performers')
+ local reopened=lib.handle(900,{op='libOpen',requestId=2,projectId=saved.projectId})
+ check(w:load(reopened.project) and w.project.formation.preset=='arc' and w.project.stageLayout=='seated','named save and reopen preserve the formation')
+ check(w:play('clips') and w.bandSetup and not w.playing,'playing the reopened project waits for the saved lineup')
+ local ok,data=complete()
+ check(ok and w.playing and data.slots[1]==2 and data.slots[2]==17,'play restores missing actors in their original member slots')
+ local restored=w.project.band[2]
+ check(restored.target.mpNum~=first.mpNum and restored.name=='Cellist' and restored.level==.55 and restored.mixer.ratio==4
+  and w.project.tracks[2].output.slot==17 and w.project.band[17].target.instrument=='clarinet',
+  'restored actors retain project instruments, track destinations, names and mix')
+ local invalid={band=copy(w.project.band)}
+ invalid.band[2].target.refId='fetcher_synth_bard_901_1'
+ check(not S:begin(manual,invalid,999,sessions,true),'saved NPC templates cannot reference another character')
+end
+print('PASS orchestra formation, sparse manual routing and save/reopen, full-kit spacing, 32-part routing, recovery, Undo and stand controller; '..checks..' assertions')

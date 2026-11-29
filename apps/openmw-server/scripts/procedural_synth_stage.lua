@@ -24,19 +24,30 @@ function S:prune(s,keep,sessions)
     mp.setCharacterStorageForCharacter(s.characterId,'ProceduralSynth','performers',registry)
     return removed,retained
 end
+function S:discardHires(job)
+    if not job.slots or not next(job.hires) then return end
+    local registry=performers:registry(job.character)
+    for index=#registry.entries,1,-1 do
+        if job.hires[registry.entries[index].refId] then performers:removeEntry(registry,index,job.cell) end
+    end
+    mp.setCharacterStorageForCharacter(job.character,'ProceduralSynth','performers',registry)
+end
 function S:release(s,sessions)
     local job=self.jobs[s.characterId]
-    if job and job.id==s.id then self.jobs[s.characterId]=nil end
+    if job and job.id==s.id then self.jobs[s.characterId]=nil;self:discardHires(job) end
     if s.managedBand then self:prune(s,{},sessions) end
 end
 function S:finish(job,error,sessions)
     self.jobs[job.character]=nil
-    if error then print(string.format('[SynthStage] character=%s request=%s slot=%s anchorCell=%s error=%s',job.character,job.requestId,job.cursor,job.cell,error)) end
+    if error then
+        self:discardHires(job)
+        print(string.format('[SynthStage] character=%s request=%s slot=%s anchorCell=%s error=%s',job.character,job.requestId,job.cursor,job.cell,error))
+    end
     local removed,retained=0,0
     if not error and not job.restage then removed,retained=self:prune(job.session,job.used,sessions) end
     if not error and job.clear then job.session.managedBand=false end
     emit(job.owner,{op='bandSetup',id=job.id,epoch=job.epoch,requestId=job.requestId,
-        targets=not error and job.targets or nil,routes=not error and job.routes or nil,removed=removed,retained=retained,
+        targets=not error and job.targets or nil,routes=not error and job.routes or nil,slots=not error and job.slots or nil,removed=removed,retained=retained,
         restage=job.restage,clear=job.clear,error=error})
     local s=job.session
     if s and not error then
@@ -75,7 +86,12 @@ function S:begin(s,project,requestId,sessions,restage,clear,ground)
     end
     local layout=project and (project.stageLayout or 'standing') or s.stageLayout or 'standing'
     local plan=(restage or clear) and {} or Layout.plan(project)
-    if restage then plan=Layout.bound(s.band,function(target) return owns(registry,target) end) end
+    local manual=restage and project and project.band
+    if manual then
+        plan=Layout.bound(project.band,nil,project.hireSlot,project.hireInstrument,true)
+    elseif restage then
+        plan=Layout.bound(s.band,function(target) return owns(registry,target) end)
+    end
     local settings;if project then settings=project.formation else settings=s.formation end
     local formation=format.formation(settings)
     local positions=formation and Layout.positions(anchor,plan,formation)
@@ -111,7 +127,32 @@ function S:begin(s,project,requestId,sessions,restage,clear,ground)
     local pool={};for _,e in ipairs(registry.entries) do local actor=e.mpNum and mp.getActorByMpNum(e.mpNum)
         if actor and actor.refId==e.refId and not actor.isDead and not busy[e.mpNum] then pool[#pool+1]=e end
     end
-    if restage then for _,part in ipairs(plan) do if busy[part.target.mpNum] then
+    local slots
+    if manual then
+        local registered={};for _,entry in ipairs(registry.entries) do registered[entry.refId]=entry end
+        slots={};local missing=0
+        for index,part in ipairs(plan) do
+            slots[index]=part.slot
+            local target=part.target
+            if target and tonumber(target.refId:match('^fetcher_synth_bard_(%d+)_%d+$'))~=s.characterId then
+                return reject('Only your own NPCs can be staged.')
+            end
+            local entry=target and registered[target.refId]
+            if entry then
+                if busy[entry.mpNum] then return reject('Release the performer from the other active band before restaging.') end
+                local actor=entry.mpNum and mp.getActorByMpNum(entry.mpNum)
+                if not actor or actor.refId~=entry.refId or actor.isDead or not actor.actorInstanceId then
+                    return reject('A saved NPC is unavailable. Dismiss it and hire a replacement in the same slot.')
+                end
+                part.target=entry
+                registered[entry.refId]=nil
+            else
+                part.target=nil
+                missing=missing+1
+            end
+        end
+        if missing>format.maxMembers-#registry.entries then return reject('Dismiss unused hires to make room for this formation.') end
+    elseif restage then for _,part in ipairs(plan) do if busy[part.target.mpNum] then
         return reject('Release the performer from the other active band before restaging.')
     end end end
     if not restage and #plan>#pool+format.maxMembers-#registry.entries then
@@ -123,14 +164,14 @@ function S:begin(s,project,requestId,sessions,restage,clear,ground)
         and type(keyboardModel)=='string' and keyboardModel:lower():gsub('\\','/'):find('keyboard%-stand%.nif$')
         and not mp.teleportPlayer(s.owner,s.cell,anchor) then return reject('Could not align the leader with the keyboard.') end
     self.jobs[s.characterId]={id=s.id,epoch=s.epoch,owner=s.owner,character=s.characterId,requestId=requestId,session=s,
-        anchor=anchor,ground=ground and ground.heights,cell=s.cell,layout=layout,formation=formation,positions=positions,plan=plan,routes=plan.routes,pool=pool,targets={},used={},cursor=1,restage=restage,clear=clear,expires=mp.getUptime()+45}
+        anchor=anchor,ground=ground and ground.heights,cell=s.cell,layout=layout,formation=formation,positions=positions,plan=plan,routes=plan.routes,pool=pool,targets={},used={},hires={},cursor=1,restage=restage,clear=clear,slots=slots,expires=mp.getUptime()+45}
     return true
 end
 function S:tick(sessions)
     local now=mp.getUptime();if now<self.nextAction then return end
     for _,job in pairs(self.jobs) do
         local s=sessions[job.id]
-        if not s or s.epoch~=job.epoch or not mp.getPlayer(job.owner) then self.jobs[job.character]=nil
+        if not s or s.epoch~=job.epoch or not mp.getPlayer(job.owner) then self.jobs[job.character]=nil;self:discardHires(job)
         elseif now>job.expires then self:finish(job,'NPC setup timed out. Retry to reuse completed hires.',sessions)
         elseif job.moving then
             -- Native teleports are queued. A successful enqueue is not proof
@@ -151,7 +192,7 @@ function S:tick(sessions)
             if job.cursor>#job.plan then self:finish(job,nil,sessions);return end
             self.nextAction=now+.1
             local index=job.cursor;local part=job.plan[index];local entry
-            if part.target then entry=part.target else
+            if job.slots or part.target then entry=part.target else
                 -- Prefer this song's current NPC, then reuse the remaining pool.
                 local old=s.band[index] and s.band[index].target
                 for _,e in ipairs(job.pool) do if not job.used[e.mpNum] and old and e.mpNum==old.mpNum and e.refId==old.refId then entry=e;break end end
@@ -174,6 +215,7 @@ function S:tick(sessions)
                 job.waiting=true
                 local ok=performers:hire(s,index,{instrument=part.instrument,position=position,complete=function(target)
                     if self.jobs[job.character]~=job then return false end
+                    job.hires[target.refId]=true
                     job.targets[index]=target;job.used[target.mpNum]=true;job.waiting=nil
                     job.moving={index=index,target=target,position=position,cell=cell,attempts=1,deadline=mp.getUptime()+2}
                     return true

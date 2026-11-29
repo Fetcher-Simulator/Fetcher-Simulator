@@ -181,7 +181,7 @@ local function request(data)
             elseif k=='effects' and data.op=='effects' then if not projectFormat.effects(v) then return end
             elseif k=='mixer' and data.op=='memberMixer' then if not projectFormat.bus(v) then return end
             elseif k=='mixer' and data.op=='channel' then if not projectFormat.mixer(v) then return end
-            elseif k=='band' and data.op=='band' then if not projectFormat.band(v) then return end
+            elseif k=='band' and (data.op=='band' or data.op=='stageBand') then if not projectFormat.band(v) then return end
             elseif k=='routes' and data.op=='band' then if not projectFormat.routes(v) then return end
             elseif k=='project' and (data.op=='libSave' or data.op=='libSnapshot' or data.op=='autoBand') then -- Validate after ownership/rate checks below.
             elseif k=='recipe' and data.op=='sampleSave' then -- Validate after ownership/character/rate checks below.
@@ -265,7 +265,11 @@ local function request(data)
         if data.op=='stageBand' then
             local settings=data.formation;if settings==nil then settings=s.formation end
             local formation=projectFormat.formation(settings);if not formation then return end
-            project={stageLayout=data.stageLayout or s.stageLayout,formation=formation}
+            local band=data.band and projectFormat.band(data.band)
+            if data.hireSlot~=nil and (not band or not integer(data.hireSlot,1,projectFormat.maxMembers)
+                or band[data.hireSlot].target or not projectFormat.instruments[data.instrument]) then return end
+            project={stageLayout=data.stageLayout or s.stageLayout,formation=formation,band=band,
+                hireSlot=data.hireSlot,hireInstrument=data.instrument}
         end
         stage:begin(s,project,data.requestId,sessions,data.op=='stageBand',data.op=='clearBand',data.ground)
         return

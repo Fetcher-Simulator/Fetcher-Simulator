@@ -8,7 +8,6 @@ local colors={strings=util.color.rgb(.35,.75,1),winds=util.color.rgb(.4,.9,.65),
  keys=util.color.rgb(.8,.65,1),rhythm=util.color.rgb(1,.55,.4),percussion=util.color.rgb(.9,.5,.8)}
 local function rect(x,y,w,h,color) return {type=ui.TYPE.Image,props={position=v(x,y),size=v(w,h),resource=white,color=color}} end
 local function text(s,x,y,w,color,size) return {type=ui.TYPE.Text,props={position=v(x,y),size=v(w,23),text=s,textSize=size or 12,textColor=color or util.color.rgb(.85,.89,.94)}} end
-local function escaped(s) return tostring(s):gsub('#','##') end
 return function(owner,content)
  local w=owner.w;local function button(s,x,y,width,fn,on) content[#content+1]=owner:button(s,x,y,width,fn,on) end
  content[#content+1]=text('FORMATION / STAGE PREVIEW',20,170,660,util.color.rgb(.2,.85,.72),16)
@@ -28,10 +27,11 @@ return function(owner,content)
   content[#content+1]=Controls.slider(owner,'formation:'..entry[1],entry[2],{min=1,max=2,step=.01,unit='%'},function() return get()[entry[1]] end,
    function(value) change(entry[1],value,true) end,20,308+(n-1)*58,260)
  end
- button(w.formationMode=='bound' and 'Preview: bound NPCs v' or 'Preview: automatic band v',20,491,260,function()
-  Dropdown.open(owner,{{id='auto',label='Automatic band (grouped song parts)'},{id='bound',label='Currently bound NPCs (restage)'}},w.formationMode or 'auto',function(mode) w.formationMode=mode;w.revision=w.revision+1 end,20,300,440)
+ local mode=w.formationMode or (w:boundStage() and 'bound' or 'auto')
+ button(mode=='bound' and 'Preview: bound NPCs v' or 'Preview: automatic band v',20,491,260,function()
+  Dropdown.open(owner,{{id='auto',label='Automatic band (grouped song parts)'},{id='bound',label='Currently bound NPCs (restage)'}},mode,function(value) w.formationMode=value;w.revision=w.revision+1 end,20,300,440)
  end)
- button(w.bandSetup and 'Setting up NPCs...' or 'Create / update auto band',20,539,260,function() owner:releaseAll();w:setupNpcBand(false) end)
+ button(w.bandSetup and 'Setting up NPCs...' or (w:manualBand() and 'Stage current lineup' or 'Create / update auto band'),20,539,260,function() owner:releaseAll();w:setupNpcBand(false) end)
  button('Restage bound NPCs',20,580,260,function() owner:releaseAll();w:setupNpcBand(true) end)
  content[#content+1]=text('Settings save with the project.',20,628,270)
  content[#content+1]=text('Apply placement stops playback.',20,652,270)
@@ -44,8 +44,8 @@ return function(owner,content)
  content[#content+1]=text('Top-down diagram, leader at bottom. Apply checks ground/walls and the 2000-unit keyboard range; preview does not move actors.',20,678,880,util.color.rgb(.6,.65,.72),11)
  local view={preview=preview,status=status};owner.formationView=view
  function view:frame()
-  local plan=w.formationMode=='bound' and Layout.bound(w.project.band) or Layout.plan(w.project)
-  local positions=Layout.positions({x=0,y=0,z=0,rz=0},plan,get()) or {};local signature={w.formationMode or 'auto'}
+  local plan=mode=='bound' and Layout.bound(w.project.band,nil,nil,nil,true) or Layout.plan(w.project)
+  local positions=Layout.positions({x=0,y=0,z=0,rz=0},plan,get()) or {};local signature={mode}
   for n,p in ipairs(positions) do signature[#signature+1]=table.concat({p.x,p.y,p.section,plan[n].instrument or '',plan[n].slot or n},',') end
   local settings=get();signature[#signature+1]=table.concat({settings.preset,settings.spacing,settings.depth,settings.distance},',');signature=table.concat(signature,'|')
   if self.signature==signature then return end;self.signature=signature
@@ -57,7 +57,7 @@ return function(owner,content)
    data[#data+1]=rect(x-size/2,y-size/2,size,size,color)
    data[#data+1]=text(tostring(plan[n].slot or n),x-6,y-8,28,util.color.rgb(.03,.04,.06),10)
   end
-  if #positions==0 then data[#data+1]=text(w.formationMode=='bound' and 'No NPCs bound. Create the automatic band first.' or 'Create/import song parts to preview performers.',75,140,470) end
+  if #positions==0 then data[#data+1]=text(mode=='bound' and 'Bind or hire NPCs to preview their placement.' or 'Create/import song parts to preview performers.',75,140,470) end
   self.preview.layout.content=ui.content(data);owner.window:update(self.preview)
   local width=#positions>0 and maxX*2 or 0
   self.status.layout.props.text=string.format('%d NPCs | span about %.0f x %.0f units | %s',#positions,width,#positions>0 and maxY or 0,plan.wideSpacing and 'drum-kit clearance' or 'standard clearance')

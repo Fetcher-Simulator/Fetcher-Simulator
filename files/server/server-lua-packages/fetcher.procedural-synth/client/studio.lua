@@ -20,7 +20,7 @@ local c={bg=util.color.rgb(0.035,0.045,0.063),panel=util.color.rgb(0.075,0.09,0.
     accent=util.color.rgb(0.2,0.85,0.72),text=util.color.rgb(0.85,0.89,0.94),muted=util.color.rgb(0.5,0.58,0.68),note=util.color.rgb(0.35,0.65,0.95)}
 local function rect(x,y,w,h,color) return {type=ui.TYPE.Image,props={position=v(x,y),size=v(w,h),resource=white,color=color}} end
 local function label(text,x,y,w,size,color)
-    return {type=ui.TYPE.Text,props={text=text,position=v(x,y),size=v(w,24),textSize=size or 13,textColor=color or c.text}}
+    return {type=ui.TYPE.Text,props={text=text:gsub('#','##'),position=v(x,y),size=v(w,24),textSize=size or 13,textColor=color or c.text}}
 end
 local function cb(fn) return async:callback(function(...) fn(...);return false end) end
 local names={'C','C#','D','D#','E','F','F#','G','G#','A','A#','B'}
@@ -414,7 +414,16 @@ function S:band(content)
     content[#content+1]=label('Name                 Instrument                     Level        Mute',20,181,510,10,c.muted)
     local function update(slot,key,value)
         local old=p.band[slot];local m={name=old.name,target=old.target,level=old.level,mute=old.mute};m[key]=value
-        w:setMember(slot,m)
+        return w:setMember(slot,m)
+    end
+    local function instrumentChoices()
+        local choices={}
+        for id in pairs(Project.instruments) do choices[#choices+1]={id=id,label=Project.instrumentNames[id] or id} end
+        table.sort(choices,function(a,b) return a.label<b.label end)
+        return choices
+    end
+    local function chooseInstrument(y,selected,choose)
+        Dropdown.open(self,instrumentChoices(),selected,choose,128,math.min(y+29,290),395)
     end
     for row=1,8 do
         local slot=(w.memberPage or 0)*8+row;local m=p.band[slot]
@@ -423,16 +432,48 @@ function S:band(content)
             events={textChanged=cb(function(text) update(slot,'name',text:gsub('%c',''):sub(1,48)) end),
                 focusGain=cb(function() self.typing=true end),focusLoss=cb(function() self.typing=false end)}}
         content[#content+1]=name
-        content[#content+1]=self:button(m.target and ((m.target.kind=='player' and 'Player #'..m.target.characterId or m.target.kind=='npc' and 'NPC #'..m.target.mpNum or 'Keyboard #'..m.target.mpNum)..(m.target.instrument and ' / '..m.target.instrument or '')..' v') or 'Bind performer v',128,y,180,function()
-            local choices={{id=0,label='Unbound (silent)'},{id=-1,label='Create owned NPC performer (up to '..Project.maxMembers..')'}};local targets={}
-            if m.target and m.target.kind=='npc' then choices[#choices+1]={id=-2,label='Dismiss this owned NPC'} end
-            for _,entry in ipairs(w.cb.instruments and w.cb.instruments() or {}) do
-                choices[#choices+1]={id=entry.id,label=entry.label};targets[entry.id]=entry.target
+        local target=m.target
+        local instrument=target and (Project.instrumentNames[target.instrument] or target.instrument)
+        local title=target and (target.kind=='npc' and 'NPC / '..instrument or
+            target.kind=='player' and 'Player / '..instrument or 'Keyboard #'..target.mpNum)
+        content[#content+1]=self:button((title or 'Bind performer')..' v',128,y,180,function()
+            local choices,targets,seen={{id=0,label='Unbound (silent)'}},{},{}
+            local selected=target and Project.targetKey(target) or 0
+            if target and target.kind=='npc' then
+                choices[#choices+1]={id=-2,label='Dismiss this owned NPC'}
+                selected=target.instrument
+                for _,entry in ipairs(instrumentChoices()) do choices[#choices+1]=entry end
+            else
+                if not target then choices[#choices+1]={id=-1,label='Hire an NPC and choose its instrument'} end
+                for _,member in ipairs(p.band) do
+                    if member.target and member.target.kind=='npc' then seen[member.target.refId]=true end
+                end
+                for _,entry in ipairs(w.cb.instruments and w.cb.instruments() or {}) do
+                    local t=entry.target
+                    if t.kind~='npc' or not seen[t.refId] then
+                        local id=t.kind=='npc' and t.refId or entry.id
+                        local name=t.kind=='npc' and 'Owned NPC #'..t.mpNum or entry.label
+                        choices[#choices+1]={id=id,label=name};targets[id]=t
+                        if t.kind=='npc' then seen[t.refId]=true end
+                    end
+                end
             end
-            Dropdown.open(self,choices,m.target and Project.targetKey(m.target) or 0,function(id)
-                if id==-1 then if w.cb.hire then w.cb.hire(slot) end;return end
+            Dropdown.open(self,choices,selected,function(id)
+                if not w:bandEditable() then return end
+                if id==-1 then
+                    chooseInstrument(y,nil,function(instrument) w:setupNpcBand(true,nil,false,slot,instrument) end)
+                    return
+                end
                 if id==-2 then if w.cb.dismiss then w.cb.dismiss(slot) end;return end
-                update(slot,'target',targets[id]);w.revision=w.revision+1
+                local function bind(t,instrument)
+                    if update(slot,'target',{kind='npc',mpNum=t.mpNum,refId=t.refId,instrument=instrument}) then
+                        w.revision=w.revision+1
+                    end
+                end
+                if target and target.kind=='npc' and Project.instruments[id] then bind(target,id)
+                elseif targets[id] and targets[id].kind=='npc' then
+                    chooseInstrument(y,nil,function(instrument) bind(targets[id],instrument) end)
+                elseif update(slot,'target',targets[id]) then w.revision=w.revision+1 end
             end,128,math.min(y+29,290),575)
         end)
         content[#content+1]=self:slider(320,y+6,110,m.level,function(value) update(slot,'level',value) end)
@@ -448,7 +489,16 @@ function S:band(content)
             local title=output==0 and 'This keyboard' or p.band[output].name
             content[#content+1]=self:button(title..' v',725,y,168,function()
                 local choices={{id=0,label='This keyboard'}}
-                for n,member in ipairs(p.band) do choices[#choices+1]={id=n,label=n..': '..member.name} end
+                for n,member in ipairs(p.band) do
+                    if member.target then
+                        local instrument=member.target and (Project.instrumentNames[member.target.instrument] or member.target.instrument)
+                        local suffix=instrument and ' / '..instrument or ''
+                        choices[#choices+1]={id=n,label=n..'. '..member.name..suffix}
+                    end
+                end
+                for n,member in ipairs(p.band) do
+                    if not member.target then choices[#choices+1]={id=n,label=n..'. '..member.name..' / unbound'} end
+                end
                 Dropdown.open(self,choices,output,function(id) w:setOutput(index,id) end,520,math.min(y+29,290),380)
             end)
         end
@@ -459,17 +509,16 @@ function S:band(content)
     end)
     self:pageSelector(content,'bandPage','Tracks',550,566,305)
     content[#content+1]=self:button('Refresh instruments',20,610,175,function() if w.cb.refreshBand then w.cb.refreshBand() end;w.revision=w.revision+1 end)
-    content[#content+1]=self:button(w.bandSetup and 'Setting up NPCs...' or ('Auto NPC band ('..#p.tracks..' parts)'),205,610,270,function() self:releaseAll();w:setupNpcBand(false) end)
+    local setup=w:manualBand() and 'Stage current lineup' or ('Auto NPC band ('..#p.tracks..' parts)')
+    content[#content+1]=self:button(w.bandSetup and 'Setting up NPCs...' or setup,205,610,270,function() self:releaseAll();w:setupNpcBand(false) end)
     content[#content+1]=self:button('Formation',485,610,155,function() w.page='formation';w.revision=w.revision+1 end)
     local selectedIndex=w.selected;local selected=p.tracks[selectedIndex]
     local instrument=selected and (selected.instrument or Project.instrumentFor(selected.kind=='drum' and 'percussion' or selected.sourceRole))
     content[#content+1]=self:button('Part '..w.selected..': '..(Project.instrumentNames[instrument] or instrument or 'Choose part')..' v',650,610,240,function()
         if not selected then return end
-        local choices={};for name in pairs(Project.instruments) do choices[#choices+1]={id=name,label=Project.instrumentNames[name] or name} end
-        table.sort(choices,function(a,b) return a.label<b.label end)
-        Dropdown.open(self,choices,instrument,function(name) w:setStageInstrument(selectedIndex,name) end,490,260,400)
+        Dropdown.open(self,instrumentChoices(),instrument,function(name) w:setStageInstrument(selectedIndex,name) end,490,260,400)
     end)
-    content[#content+1]=self:button('Auto manage: '..(p.autoBand and 'On' or 'Off'),20,645,175,function() w:setAutoBand(not p.autoBand) end)
+    content[#content+1]=self:button('Auto routing: '..(p.autoBand and 'On' or 'Off'),20,645,175,function() w:setAutoBand(not p.autoBand) end)
     content[#content+1]=self:button('Leader plays: '..(p.leaderPlays~=false and 'On' or 'Off'),205,645,175,function() w:setLeaderPlays(p.leaderPlays==false) end)
     content[#content+1]=self:button('Conduct: '..(p.conductor and 'On' or 'Off'),390,645,130,function() w:setConductor(not p.conductor) end,p.conductor==true)
     content[#content+1]=self:button('Remove owned NPCs',530,645,150,function() self:releaseAll();w:setupNpcBand(false,nil,true) end)
@@ -478,7 +527,7 @@ function S:band(content)
         local name=p.stageLayout=='seated' and (instrument=='keyboard' or instrument=='cello') and instrument..'_seated' or instrument or 'lute'
         self.cb.tunePose(name)
     end end)
-    content[#content+1]=label('Conduct requires Leader plays Off. Walking yields gestures; Finish removes managed NPCs. Formation previews placement.',20,675,880,11,c.muted)
+    content[#content+1]=label('Manual bindings keep track outputs. Auto routing On rebuilds them. Save stores the lineup and formation with the project.',20,675,880,11,c.muted)
 end
 local function db(value) return value>0.00001 and string.format('%.1f',20*math.log(value)/math.log(10)) or '-inf' end
 function S:addMasterMeter(content,y)

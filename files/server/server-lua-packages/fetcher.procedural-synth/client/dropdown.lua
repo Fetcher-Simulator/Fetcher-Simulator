@@ -3,6 +3,7 @@ local ui=require('openmw.ui');local util=require('openmw.util');local async=requ
 local D={};D.__index=D;local v=util.vector2;local white=ui.texture{path='white'}
 local bg=util.color.rgb(0.07,0.09,0.12);local row=util.color.rgb(0.14,0.17,0.21)
 local text=util.color.rgb(0.85,0.89,0.94);local accent=util.color.rgb(0.2,0.85,0.72)
+local selectedText=util.color.rgb(0.035,0.045,0.063)
 local function cb(fn) return async:callback(function(...) fn(...);return false end) end
 local function label(s,x,y,w) return {type=ui.TYPE.Text,props={text=s,position=v(x,y),size=v(w,22),textSize=13,textColor=text}} end
 local function rect(x,y,w,h,color) return {type=ui.TYPE.Image,props={position=v(x,y),size=v(w,h),resource=white,color=color}} end
@@ -86,8 +87,11 @@ function D:draw()
     for n,e in ipairs(self.rows) do
         local entry=entries[self.offset+n];self.visibleEntries[n]=entry
         e.layout.props.visible=entry~=nil
-        e.layout.props.color=entry and entry.id==self.selected and accent or row
-        e.layout.content[1].props.text=entry and ((entry.id==self.selected and '> ' or '')..entry.label) or ''
+        local selected=entry and entry.id==self.selected
+        e.layout.props.color=selected and accent or row
+        local caption=e.layout.content[1].props
+        caption.text=entry and ((selected and '> ' or '')..entry.label:gsub('#','##')) or ''
+        caption.textColor=selected and selectedText or text
         owner.window:update(e)
     end
     self.thumbHeight=math.min(244,math.max(22,244*8/math.max(8,#entries)))
