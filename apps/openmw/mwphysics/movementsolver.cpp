@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <unordered_map>
+#include <optional>
 
 #include <BulletCollision/CollisionDispatch/btCollisionObject.h>
 #include <BulletCollision/CollisionDispatch/btCollisionWorld.h>
@@ -47,12 +47,10 @@ namespace MWPhysics
             return std::sqrt(value.x() * value.x() + value.y() * value.y());
         }
 
-        constexpr float sSurfDetachDotTolerance = 0.f;
         constexpr float sSurfSeamPlaneDistance = 16.f;
-        constexpr float sSurfSeamNormalDotTolerance = 0.9f;
-        constexpr float sSurfReacquireNormalDotTolerance = 0.995f;
-        constexpr float sSurfGlancingCollisionFraction = 0.05f;
+        constexpr float sSurfSeamNormalDotTolerance = 0.97f;
         constexpr float sSurfGlancingImpactThreshold = 48.f;
+        constexpr float sSurfGlancingIncidence = 0.105f; // About six degrees from the surface.
 
         bool isWalkableSurfSlope(const osg::Vec3f& normal, const SurfPhysicsSettings& settings)
         {
@@ -62,32 +60,6 @@ namespace MWPhysics
         bool isSurfableSlope(const osg::Vec3f& normal, const SurfPhysicsSettings& settings)
         {
             return normal.z() > 0.01f && normal.z() < settings.rampAngle;
-        }
-
-        bool shouldStickToSurfPlane(const osg::Vec3f& velocity, const osg::Vec3f& normal)
-        {
-            return velocity * normal <= sSurfDetachDotTolerance;
-        }
-
-        bool isSameSurfPlane(const osg::Vec3f& left, const osg::Vec3f& right)
-        {
-            return left * right >= sSurfSeamNormalDotTolerance;
-        }
-
-        bool isContinuousSurfReacquire(const osg::Vec3f& candidateNormal, const osg::Vec3f& lastNormal)
-        {
-            return candidateNormal * lastNormal >= sSurfReacquireNormalDotTolerance;
-        }
-
-        float surfPlaneDistance(const osg::Vec3f& point, const osg::Vec3f& planeNormal, const osg::Vec3f& planePoint)
-        {
-            return std::abs((point - planePoint) * planeNormal);
-        }
-
-        bool shouldPreserveSurfAcrossSeam(
-            const osg::Vec3f& point, const osg::Vec3f& planeNormal, const osg::Vec3f& planePoint)
-        {
-            return surfPlaneDistance(point, planeNormal, planePoint) <= sSurfSeamPlaneDistance;
         }
 
         bool shouldLogSurfDebug()
@@ -106,37 +78,22 @@ namespace MWPhysics
             return false;
         }
 
-        struct SurfContactMemory
+        struct SurfContact
         {
+            const btCollisionObject* mObject;
             osg::Vec3f mNormal;
-            osg::Vec3f mContactPosition;
+            osg::Vec3f mPoint;
         };
 
-        std::unordered_map<const btCollisionObject*, SurfContactMemory>& surfContactMemory()
+        bool isGlancingSurfContact(const SurfContact& previous, const ActorTracer& tracer, const osg::Vec3f& velocity,
+            float impactSpeed)
         {
-            static std::unordered_map<const btCollisionObject*, SurfContactMemory> sLastSurfContacts;
-            return sLastSurfContacts;
-        }
-
-        bool tryGetStoredSurfContact(const btCollisionObject* obj, osg::Vec3f& normal, osg::Vec3f& contactPosition)
-        {
-            const auto it = surfContactMemory().find(obj);
-            if (it == surfContactMemory().end())
+            if (tracer.mHitObject != previous.mObject
+                || tracer.mPlaneNormal * previous.mNormal < sSurfSeamNormalDotTolerance
+                || std::abs((tracer.mHitPoint - previous.mPoint) * previous.mNormal) > sSurfSeamPlaneDistance)
                 return false;
-
-            normal = it->second.mNormal;
-            contactPosition = it->second.mContactPosition;
-            return true;
-        }
-
-        void storeSurfContact(const btCollisionObject* obj, const osg::Vec3f& normal, const osg::Vec3f& contactPosition)
-        {
-            surfContactMemory()[obj] = { normal, contactPosition };
-        }
-
-        void clearStoredSurfContact(const btCollisionObject* obj)
-        {
-            surfContactMemory().erase(obj);
+            const float incidenceSpeed = std::max(sSurfGlancingImpactThreshold, velocity.length() * sSurfGlancingIncidence);
+            return impactSpeed <= incidenceSpeed;
         }
 
         void logSurfDebug(const char* phase, const ActorFrameData& actor, const SurfPhysicsSettings& settings,
@@ -308,6 +265,14 @@ namespace MWPhysics
             float remainingTime = time;
             bool seenGround = actor.mIsOnGround && !actor.mIsOnSlope && !actor.mFlying;
             bool forceGroundTest = false;
+            std::optional<SurfContact> surfContact;
+            if (actor.mIsOnSlope && !actor.mFlying && !underwater)
+            {
+                tracer.doTrace(actor.mCollisionObject, newPosition, newPosition - osg::Vec3f(0.f, 0.f, 2 * sGroundOffset),
+                    collisionWorld, actor.mCollisionRotation);
+                if (tracer.mHitObject && !isActor(tracer.mHitObject) && isSurfableSlope(tracer.mPlaneNormal, settings))
+                    surfContact = SurfContact{ tracer.mHitObject, tracer.mPlaneNormal, tracer.mHitPoint };
+            }
 
             for (int iterations = 0; iterations < sMaxIterations && remainingTime > 0.0001f; ++iterations)
             {
@@ -335,16 +300,24 @@ namespace MWPhysics
                     break;
                 }
 
-                if (isWalkableSurfSlope(tracer.mPlaneNormal, settings) && !actor.mFlying
-                    && newPosition.z() >= swimlevel)
+                const osg::Vec3f planeNormal = tracer.mPlaneNormal;
+                const bool walkableSlope = isWalkableSurfSlope(planeNormal, settings);
+                const bool hitActor = isActor(tracer.mHitObject);
+                const bool surfable = !hitActor && !actor.mFlying && !underwater && isSurfableSlope(planeNormal, settings);
+                const float inputPlaneDot = velocity * planeNormal;
+                const float velocityIntoSurface = -inputPlaneDot;
+                const bool continuingSurf = surfable && surfContact
+                    && isGlancingSurfContact(*surfContact, tracer, velocity, velocityIntoSurface);
+
+                if (walkableSlope && !actor.mFlying && newPosition.z() >= swimlevel)
                     seenGround = true;
 
                 const float hitHeight = tracer.mHitPoint.z() - tracer.mEndPos.z() + actor.mHalfExtentsZ;
                 const osg::Vec3f oldPosition = newPosition;
                 bool usedStepLogic = false;
-                if (!isActor(tracer.mHitObject))
+                if (!hitActor)
                 {
-                    if (hitHeight < Constants::sStepSizeUp)
+                    if (!continuingSurf && hitHeight < Constants::sStepSizeUp)
                         usedStepLogic = stepper.step(newPosition, velocity, remainingTime, seenGround, iterations == 0);
 
                     auto* ptrHolder = static_cast<PtrHolder*>(tracer.mHitObject->getUserPointer());
@@ -357,6 +330,7 @@ namespace MWPhysics
 
                 if (usedStepLogic)
                 {
+                    surfContact.reset();
                     if (actor.mIsAquatic && newPosition.z() + actor.mHalfExtentsZ > actor.mWaterlevel)
                         newPosition = oldPosition;
                     else if (!actor.mFlying && actor.mPosition.z() >= swimlevel)
@@ -366,16 +340,13 @@ namespace MWPhysics
 
                 const float collisionFraction = tracer.mFraction;
                 remainingTime *= (1.f - collisionFraction);
-
-                const osg::Vec3f planeNormal = tracer.mPlaneNormal;
-                const bool walkableSlope = isWalkableSurfSlope(planeNormal, settings);
-                const float velocityIntoSurface = -(velocity * planeNormal);
                 const float impactFactor = settings.impactVelocityThreshold > 0.f
                     ? std::clamp(velocityIntoSurface / settings.impactVelocityThreshold, 0.f, 1.f)
                     : 1.f;
-                const float effectiveOverbounce
-                    = settings.overbounce * (1.f - impactFactor) + settings.impactOverbounce * impactFactor;
-                const float inputPlaneDot = velocity * planeNormal;
+                // Glancing contact on the surface we're riding only removes inward velocity.
+                const float effectiveOverbounce = continuingSurf
+                    ? 1.f
+                    : settings.overbounce * (1.f - impactFactor) + settings.impactOverbounce * impactFactor;
                 const bool clipped = inputPlaneDot <= 0.f;
                 velocity = clipped ? clipVelocity(velocity, planeNormal, effectiveOverbounce) : velocity;
                 const float outputPlaneDot = velocity * planeNormal;
@@ -384,7 +355,21 @@ namespace MWPhysics
                 {
                     logSurfDebug("collision", actor, settings, tracer.mEndPos, velocity, planeNormal, collisionFraction,
                         walkableSlope, seenGround, actor.mIsOnGround, actor.mIsOnSlope, velocityIntoSurface,
-                        effectiveOverbounce, false, false, clipped, inputPlaneDot, outputPlaneDot);
+                        effectiveOverbounce, continuingSurf, continuingSurf, clipped, inputPlaneDot, outputPlaneDot);
+                }
+
+                if (surfable)
+                    surfContact = SurfContact{ tracer.mHitObject, planeNormal, tracer.mHitPoint };
+                else
+                    surfContact.reset();
+
+                if (continuingSurf)
+                {
+                    const osg::Vec3f hitPosition = tracer.mEndPos;
+                    tracer.doTrace(actor.mCollisionObject, hitPosition, hitPosition + planeNormal * sCollisionMargin,
+                        collisionWorld, actor.mCollisionRotation);
+                    newPosition = tracer.mEndPos;
+                    continue;
                 }
 
                 osg::Vec3f direction = velocity;
@@ -466,8 +451,6 @@ namespace MWPhysics
                 const float surfVerticalDelta = actor.mPosition.z() - newPosition.z();
                 actor.mSuppressFallHeightAccumulation = surfVerticalDelta > 0.f;
             }
-
-            clearStoredSurfContact(actor.mCollisionObject);
 
             actor.mInertia = velocity;
             actor.mIsOnGround = isOnGround;
