@@ -418,6 +418,7 @@ namespace MWWorld
             const ConstPtr& ptr, MWPhysics::VehicleBodyState& state) const override;
         bool isActorCollisionEnabled(const Ptr& ptr) override;
         void setOnGround(const Ptr& ptr, bool onGround) override;
+        void launchActor(const Ptr& ptr, const osg::Vec3f& velocity);
 
         bool toggleCollisionMode() override;
         ///< Toggle collision mode for player. If disabled player object should ignore

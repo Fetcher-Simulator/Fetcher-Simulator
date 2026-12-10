@@ -659,6 +659,12 @@ void PlayerSync::applyServerPositionCorrection(const BasePlayer& auth)
     player = world->moveObject(player, pos);
     world->rotateObject(player, rot);
 
+    const auto& linear = auth.velocity.linear;
+    const osg::Vec3f launch(linear[0], linear[1], linear[2]);
+    if (auth.position.isTeleporting && auth.positionSampleTimeUs == 0
+        && std::isfinite(launch.length2()) && launch.length2() > 0.f)
+        static_cast<MWWorld::World&>(*world).launchActor(player, launch);
+
     if (MWBase::LuaManager* luaManager = env.getLuaManager())
         luaManager->objectTeleported(player);
 

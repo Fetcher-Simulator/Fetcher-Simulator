@@ -351,7 +351,7 @@ void LuaServerContext::drainOutbound()
                 mServer->teleportActor(action.actorInstanceId, action.cellId, action.position, action.actorTeleportOwner);
                 break;
             case OutboundLuaActionType::TeleportPlayer:
-                mServer->teleportPlayer(action.guid, action.cellId, action.position);
+                mServer->teleportPlayer(action.guid, action.cellId, action.position, action.launchVelocity);
                 break;
             case OutboundLuaActionType::UpsertPlayerMark:
                 mServer->upsertPlayerMark(action.guid, action.playerMark);
@@ -1307,7 +1307,8 @@ void LuaServerContext::queueTeleportActor(
     mOutboundQueue.push(std::move(action));
 }
 
-void LuaServerContext::queueTeleportPlayer(uint32_t guid, const std::string& cellId, const Position& position)
+void LuaServerContext::queueTeleportPlayer(
+    uint32_t guid, const std::string& cellId, const Position& position, const Velocity& launchVelocity)
 {
     if (guid == 0 || cellId.empty())
         return;
@@ -1316,6 +1317,7 @@ void LuaServerContext::queueTeleportPlayer(uint32_t guid, const std::string& cel
     action.guid = guid;
     action.cellId = cellId;
     action.position = position;
+    action.launchVelocity = launchVelocity;
     mOutboundQueue.push(std::move(action));
 }
 

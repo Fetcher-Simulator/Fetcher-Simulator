@@ -1,5 +1,7 @@
 #include "ServerBindings.hpp"
 
+#include <cmath>
+
 #include <components/files/conversion.hpp>
 #include <components/lua/serialization.hpp>
 #include <components/lua/storage.hpp>
@@ -1279,7 +1281,8 @@ sol::table initMpPackage(LuaUtil::LuaView& view, LuaServerContext* context, LuaU
         return true;
     });
 
-    mp.set_function("teleportPlayer", [context](uint32_t guid, const std::string& cellId, const sol::table& positionTable) -> bool
+    auto teleportPlayer = [context](uint32_t guid, const std::string& cellId, const sol::table& positionTable,
+                              const sol::optional<sol::table>& launch) -> bool
     {
         if (!context || guid == 0 || cellId.empty())
             return false;
@@ -1288,23 +1291,25 @@ sol::table initMpPackage(LuaUtil::LuaView& view, LuaServerContext* context, LuaU
         if (!position)
             return false;
 
+        // Same-cell launches use the position packet's existing linear velocity.
+        Velocity velocity;
+        if (launch)
+        {
+            const auto x = launch->get<sol::optional<float>>("x");
+            const auto y = launch->get<sol::optional<float>>("y");
+            const auto z = launch->get<sol::optional<float>>("z");
+            if (!x || !y || !z || !std::isfinite(*x) || !std::isfinite(*y) || !std::isfinite(*z))
+                return false;
+            velocity.linear[0] = *x;
+            velocity.linear[1] = *y;
+            velocity.linear[2] = *z;
+        }
         position->isTeleporting = true;
-        context->queueTeleportPlayer(guid, cellId, *position);
+        context->queueTeleportPlayer(guid, cellId, *position, velocity);
         return true;
-    });
-    mp.set_function("TeleportPlayer", [context](uint32_t guid, const std::string& cellId, const sol::table& positionTable) -> bool
-    {
-        if (!context || guid == 0 || cellId.empty())
-            return false;
-
-        auto position = parsePositionTable(positionTable);
-        if (!position)
-            return false;
-
-        position->isTeleporting = true;
-        context->queueTeleportPlayer(guid, cellId, *position);
-        return true;
-    });
+    };
+    mp.set_function("teleportPlayer", teleportPlayer);
+    mp.set_function("TeleportPlayer", teleportPlayer);
 
     mp.set_function("getPlayerMarks", [context](uint32_t guid, sol::this_state ts) -> sol::table
     {

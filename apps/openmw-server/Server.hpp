@@ -224,7 +224,8 @@ public:
     void broadcastGameSettingsToAllPlayers();
     void broadcastGameSettingsToCell(const std::string& cellId);
     void sendGameSettingsToPlayer(uint32_t guid);
-    bool teleportPlayer(uint32_t guid, const std::string& cellId, const Position& position);
+    bool teleportPlayer(uint32_t guid, const std::string& cellId, const Position& position,
+        const Velocity& launchVelocity = {});
     bool upsertPlayerMark(uint32_t guid, const PlayerMark& mark);
     bool deletePlayerMark(uint32_t guid, std::string_view name);
     bool mutatePlayerBounty(uint32_t guid, CrimeMutationKind kind, std::int64_t value,

@@ -80,6 +80,7 @@ struct OutboundLuaAction
     uint32_t actorTeleportOwner = 0;
     std::uint64_t actorInstanceId = 0;
     Position position;
+    Velocity launchVelocity;
     PlayerMark playerMark;
     PlayerAppearance appearance;
     std::int64_t appearanceCharacterId = 0;

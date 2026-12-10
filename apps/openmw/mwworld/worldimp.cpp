@@ -1657,6 +1657,16 @@ namespace MWWorld
             physicActor->setOnGround(onGround);
     }
 
+    void World::launchActor(const Ptr& ptr, const osg::Vec3f& velocity)
+    {
+        if (MWPhysics::Actor* actor = mPhysics->getActor(ptr))
+        {
+            actor->setOnGround(false);
+            actor->setOnSlope(false);
+            actor->setInertialForce(velocity);
+        }
+    }
+
     bool World::toggleCollisionMode()
     {
         if (mPhysics->toggleCollisionMode())

@@ -1559,7 +1559,8 @@ void MPServer::sendGameSettingsToPlayer(uint32_t guid)
     }
 }
 
-bool MPServer::teleportPlayer(uint32_t guid, const std::string& cellId, const Position& position)
+bool MPServer::teleportPlayer(
+    uint32_t guid, const std::string& cellId, const Position& position, const Velocity& launchVelocity)
 {
     ConnectedClient* client = findClientByGuid(guid);
     if (!client || !client->handshakeComplete || !client->charSelectComplete)
@@ -1574,7 +1575,7 @@ bool MPServer::teleportPlayer(uint32_t guid, const std::string& cellId, const Po
     client->player.cell = *parsedCell;
     client->player.position = position;
     client->player.position.isTeleporting = true;
-    client->player.velocity = {};
+    client->player.velocity = oldCell == makeCellKey(*parsedCell) ? launchVelocity : Velocity{};
     // The timestamp belongs to the sending client's steady clock. Server-authored
     // discontinuities start a new interpolation timeline and must not reuse a
     // timestamp copied from another occupant (for example, a vehicle driver).
