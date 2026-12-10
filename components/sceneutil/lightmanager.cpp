@@ -689,6 +689,7 @@ namespace SceneUtil
         , mTubeHalfLength(copy.mTubeHalfLength)
         , mTubeFacing(copy.mTubeFacing)
         , mWideBulb(copy.mWideBulb)
+        , mCarriedShadowLuminance(copy.mCarriedShadowLuminance)
         , mActorFade(copy.mActorFade)
         , mLastAppliedFrame(copy.mLastAppliedFrame)
     {

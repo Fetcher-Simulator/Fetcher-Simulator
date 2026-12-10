@@ -3,6 +3,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <set>
 #include <unordered_map>
 
@@ -108,6 +109,7 @@ namespace SceneUtil
         float mTubeHalfLength = 0.f;
         osg::Vec2f mTubeFacing;
         bool mWideBulb = false;
+        std::optional<float> mCarriedShadowLuminance;
 
         int mId;
 
@@ -130,6 +132,8 @@ namespace SceneUtil
         void setRadius(float radius) { mRadius = radius; }
         bool isWideBulb() const { return mWideBulb; }
         void setWideBulb(bool value) { mWideBulb = value; }
+        std::optional<float> getCarriedShadowLuminance() const { return mCarriedShadowLuminance; }
+        void setCarriedShadowLuminance(float value) { mCarriedShadowLuminance = value; }
         float getTubeHalfLength() const { return mTubeHalfLength; }
         const osg::Vec2f& getTubeFacing() const { return mTubeFacing; }
         void setTube(float halfLength, const osg::Vec2f& facing)

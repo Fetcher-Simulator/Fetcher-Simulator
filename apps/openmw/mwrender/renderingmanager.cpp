@@ -255,7 +255,7 @@ namespace MWRender
             auto& shaderManager = resourceSystem->getSceneManager()->getShaderManager();
             constexpr int pointShadowUnits = SceneUtil::PointLightShadows::TextureUnits;
             if (sceneRoot->isClusteredSupported() && !Stereo::getStereo()
-                && SceneUtil::getGLExtensions().maxLayerCount >= 6 * SceneUtil::PointLightShadows::DynamicSlots
+                && SceneUtil::getGLExtensions().maxLayerCount >= SceneUtil::PointLightShadows::DynamicArrayLayers
                 && shaderManager.getAvailableTextureUnits() >= 10 + pointShadowUnits)
             {
                 const bool highResolutionFocus = shaderManager.getAvailableTextureUnits() >= 11 + pointShadowUnits;

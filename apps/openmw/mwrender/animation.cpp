@@ -42,6 +42,7 @@
 #include <components/sceneutil/keyframe.hpp>
 #include <components/sceneutil/lightcommon.hpp>
 #include <components/sceneutil/lightmanager.hpp>
+#include <components/sceneutil/pointlightshadows.hpp>
 #include <components/sceneutil/lightutil.hpp>
 #include <components/sceneutil/positionattitudetransform.hpp>
 #include <components/sceneutil/skeleton.hpp>
@@ -1884,6 +1885,8 @@ namespace MWRender
 
         mExtraLightSource = SceneUtil::addLight(parent, esmLight, Mask_Lighting, exterior);
         mExtraLightSource->setActorFade(mAlpha);
+        if (mPtr.getClass().isActor())
+            SceneUtil::PointLightShadows::markCarriedLight(*mExtraLightSource, *parent);
     }
 
     void Animation::addEffect(std::string_view model, std::string_view effectId, bool loop, std::string_view bonename,

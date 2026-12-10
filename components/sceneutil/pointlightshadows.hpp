@@ -20,12 +20,15 @@ namespace Settings
 namespace SceneUtil
 {
     class LightManager;
+    class LightSource;
     class MWShadowTechnique;
 
     class PointLightShadows : public osg::Referenced
     {
     public:
         static constexpr int DynamicSlots = 4;
+        static constexpr int CarriedSlots = 2;
+        static constexpr int DynamicArrayLayers = 6 * (DynamicSlots + CarriedSlots);
         static constexpr int TextureUnits = 2;
         static constexpr int FocusedTextureUnit = TextureUnits;
         static constexpr int MaxUpdatesPerFrame = 2;
@@ -35,6 +38,7 @@ namespace SceneUtil
             int textureUnit, int maxArrayLayers, bool highResolutionFocus, const Settings::ShadowsCategory& settings);
 
         void invalidateStaticGeometry() { mStaticRevision.fetch_add(1, std::memory_order_relaxed); }
+        static void markCarriedLight(LightSource& light, osg::Group& attachment);
 
         void cull(LightManager& scene, osgUtil::CullVisitor& visitor, osg::StateSet& receiver,
             const osg::RefMatrix* view, std::size_t frame, std::vector<PointLight>& lights);
@@ -62,6 +66,7 @@ namespace SceneUtil
 
         Layer mStatic;
         Layer mDynamic;
+        Layer mCarried;
         osg::ref_ptr<osg::Texture2DArray> mFocusedDepth;
         std::atomic<std::uint64_t> mStaticRevision{ 1 };
         double mLastFrameTime = -1.0;

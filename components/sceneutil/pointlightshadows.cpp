@@ -35,6 +35,11 @@ namespace
         return value * value * (3.f - 2.f * value);
     }
 
+    float lightLuminance(const osg::Vec4& color)
+    {
+        return 0.2126f * color.r() + 0.7152f * color.g() + 0.0722f * color.b();
+    }
+
     // OpenGL cube face order (+X, -X, +Y, -Y, +Z, -Z).
     const std::array<osg::Vec3d, 6> sFaceDirection{ {
         { 1, 0, 0 },
@@ -176,10 +181,48 @@ namespace
         osg::ref_ptr<osg::StateSet> mShadowBin;
         unsigned int mMask;
     };
+
+    class CarriedLightShadowCamera : public osg::Camera
+    {
+    public:
+        int mLightId = -1;
+        bool mSkippedEmitter = false;
+    };
+
+    class SkipOwnLightShadow : public osg::NodeCallback
+    {
+    public:
+        explicit SkipOwnLightShadow(int lightId)
+            : mLightId(lightId)
+        {
+        }
+
+        void operator()(osg::Node* node, osg::NodeVisitor* visitor) override
+        {
+            auto* cull = visitor->asCullVisitor();
+            auto* camera = cull ? dynamic_cast<CarriedLightShadowCamera*>(cull->getCurrentCamera()) : nullptr;
+            if (camera && camera->mLightId == mLightId)
+            {
+                camera->mSkippedEmitter = true;
+                return;
+            }
+            traverse(node, visitor);
+        }
+
+    private:
+        int mLightId;
+    };
 }
 
 namespace SceneUtil
 {
+    void PointLightShadows::markCarriedLight(LightSource& light, osg::Group& attachment)
+    {
+        // Rank by the record's brightness. The controller still animates the visible flame every frame.
+        light.setCarriedShadowLuminance(lightLuminance(light.getLight(0)->getDiffuse()));
+        attachment.addCullCallback(new SkipOwnLightShadow(light.getId()));
+    }
+
     PointLightShadows::PointLightShadows(osg::Group& scene, MWShadowTechnique& shadowTechnique,
         unsigned int staticCasterMask, unsigned int dynamicCasterMask, unsigned int playerCasterMask,
         unsigned int focusCasterMask, int textureUnit, int maxArrayLayers, bool highResolutionFocus,
@@ -208,8 +251,8 @@ namespace SceneUtil
             return depth;
         };
         const auto createCamera = [&](std::string name, osg::Texture2DArray* depth, int layer, int resolution,
-                                      PointLightCaster* callback) {
-            osg::ref_ptr<osg::Camera> camera = new osg::Camera;
+                                      PointLightCaster* callback, bool carried = false) {
+            osg::ref_ptr<osg::Camera> camera = carried ? new CarriedLightShadowCamera : new osg::Camera;
             camera->setName(std::move(name));
             camera->setReferenceFrame(osg::Camera::ABSOLUTE_RF_INHERIT_VIEWPOINT);
             camera->setRenderOrder(osg::Camera::PRE_RENDER, -10);
@@ -228,10 +271,10 @@ namespace SceneUtil
             return camera;
         };
         const auto createLayer = [&](Layer& layer, int slotCount, int resolution, unsigned int casterMask,
-                                     unsigned int additionalPlayerMask) {
+                                     unsigned int additionalPlayerMask, int slotOffset = 0) {
             layer.mSlots.resize(slotCount);
-            layer.mDepth = createDepth(resolution, 6 * slotCount);
 
+            const bool carried = &layer == &mCarried;
             osg::ref_ptr<PointLightCaster> callback = new PointLightCaster(scene, *shadowBin, casterMask);
             osg::ref_ptr<PointLightCaster> playerCallback;
             if (additionalPlayerMask)
@@ -244,7 +287,8 @@ namespace SceneUtil
                     const auto faceCount = playerOnly ? 1u : static_cast<unsigned int>(cameras.size());
                     for (unsigned int face = 0; face < faceCount; ++face)
                         cameras[face] = createCamera("Point light shadow face " + std::to_string(face), layer.mDepth,
-                            6 * slot + face, resolution, playerOnly ? playerCallback.get() : callback.get());
+                            6 * (slotOffset + slot) + face, resolution,
+                            playerOnly ? playerCallback.get() : callback.get(), carried);
                 }
             }
         };
@@ -255,8 +299,12 @@ namespace SceneUtil
         const int staticSlots
             = std::min(maxArrayLayers / 6, unlimited ? sUnlimitedStaticSlots : sDistanceLimitedStaticSlots);
         const int staticResolution = std::min(resolution, unlimited ? sUnlimitedStaticResolution : 384);
+        mStatic.mDepth = createDepth(staticResolution, 6 * staticSlots);
+        mDynamic.mDepth = createDepth(resolution, DynamicArrayLayers);
+        mCarried.mDepth = mDynamic.mDepth;
         createLayer(mStatic, staticSlots, staticResolution, staticCasterMask, 0);
         createLayer(mDynamic, DynamicSlots, resolution, dynamicCasterMask, mPlayerCasterMask);
+        createLayer(mCarried, CarriedSlots, resolution, staticCasterMask | dynamicCasterMask, 0, DynamicSlots);
         if (highResolutionFocus)
         {
             const int focusResolution = std::min(3 * resolution, 2048);
@@ -281,6 +329,7 @@ namespace SceneUtil
             osg::Vec3d mOrigin;
             float mFarPlane;
             bool mFocusMoving;
+            bool mCarried;
         };
         osg::BoundingSphere player;
         for (unsigned int child = 0; child < scene.getNumChildren(); ++child)
@@ -310,7 +359,9 @@ namespace SceneUtil
                 const float distanceToLitVolume = std::max(0.f, distance - std::min(radius * 0.35f, mDistance));
                 strength = smoothUnit(std::clamp((mDistance - distanceToLitVolume) / (mDistance * 0.3f), 0.f, 1.f));
             }
-            const float luminance = 0.2126f * color.r() + 0.7152f * color.g() + 0.0722f * color.b();
+            const auto carriedLuminance = bound.mLightSource->getCarriedShadowLuminance();
+            const bool carried = carriedLuminance.has_value();
+            const float luminance = carriedLuminance.value_or(lightLuminance(color));
             if (radius <= 2.f || strength <= 0.f || std::min({ color.r(), color.g(), color.b() }) < 0.f
                 || luminance <= 0.f)
                 continue;
@@ -337,7 +388,7 @@ namespace SceneUtil
             }
             candidates.push_back({ bound.mLightSource->getId(), bound.mCulled ? -1 : index,
                 falloff(sampleDistance) / (luminance * strength), playerContribution, strength, osg::Vec3d(origin),
-                radius, bound.mLightSource->isWideBulb() });
+                radius, !carried && bound.mLightSource->isWideBulb(), carried });
         }
 
         const double frameTime = visitor.getFrameStamp()->getReferenceTime();
@@ -356,10 +407,13 @@ namespace SceneUtil
             unsigned int mGeometryDirty = 0;
             unsigned int mLightChanged = 0;
         };
-        const auto schedule = [&](Layer& layer, bool persistent) {
+        const auto schedule = [&](Layer& layer) {
             Work work;
+            const bool persistent = &layer == &mStatic;
+            const bool carried = &layer == &mCarried;
+            const bool hasPlayerSlot = &layer == &mDynamic;
             auto firstRankedSlot = layer.mSlots.begin();
-            if (!persistent)
+            if (hasPlayerSlot)
             {
                 // Give the local player one shadow caster. The other slots still cast moving
                 // props and remote actors. Choose at the player's position, independent of camera zoom.
@@ -403,7 +457,7 @@ namespace SceneUtil
             ranked.reserve(candidates.size());
             for (const auto& candidate : candidates)
             {
-                if (!persistent && candidate.mIndex < 0)
+                if (candidate.mCarried != carried || (!persistent && candidate.mIndex < 0))
                     continue;
                 const auto slot = std::find_if(firstRankedSlot, layer.mSlots.end(),
                     [&](const Slot& slot) { return slot.mLightId == candidate.mLightId; });
@@ -469,8 +523,9 @@ namespace SceneUtil
                 work.mGeometryDirty += geometryDirty;
                 work.mLightChanged += lightChanged;
                 // The wide bulb uses a focused map for NPCs and props at up to 60 updates per second.
-                const bool movingDue = !persistent && (i == sPlayerShadowSlot || !candidate->mFocusMoving
-                    || frameTime - slot.mLastUpdate >= sFocusedShadowRefreshSeconds);
+                const bool movingDue = !persistent
+                    && (!candidate->mFocusMoving || (hasPlayerSlot && i == sPlayerShadowSlot)
+                        || frameTime - slot.mLastUpdate >= sFocusedShadowRefreshSeconds);
                 if (movingDue || unrendered || geometryDirty || lightChanged)
                     work.mRefresh[work.mCount++] = i;
             }
@@ -481,7 +536,7 @@ namespace SceneUtil
                 return slot.mLastUpdate - (moved ? 0.035 : 0.0);
             };
             std::sort(work.mRefresh.begin(), work.mRefresh.begin() + work.mCount, [&](std::size_t a, std::size_t b) {
-                if (!persistent && (a == sPlayerShadowSlot || b == sPlayerShadowSlot))
+                if (hasPlayerSlot && (a == sPlayerShadowSlot || b == sPlayerShadowSlot))
                     return a == sPlayerShadowSlot && b != sPlayerShadowSlot;
                 if (persistent)
                 {
@@ -496,10 +551,10 @@ namespace SceneUtil
             });
             return work;
         };
-        const auto staticWork = schedule(mStatic, true);
-        const auto dynamicWork = schedule(mDynamic, false);
-        // A moving light can dirty its architecture map every frame. When the player
-        // map is first in line, let an aging object map use the other update before it fades.
+        const auto staticWork = schedule(mStatic);
+        const auto dynamicWork = schedule(mDynamic);
+        const auto carriedWork = schedule(mCarried);
+        // When the player map is first in line, let an aging object map use the other update before it fades.
         const bool objectsDue = dynamicWork.mCount > 1 && dynamicWork.mRefresh.front() == sPlayerShadowSlot
             && std::any_of(dynamicWork.mRefresh.begin() + 1, dynamicWork.mRefresh.begin() + dynamicWork.mCount,
                 [&](std::size_t i) {
@@ -513,6 +568,7 @@ namespace SceneUtil
 
         std::optional<osg::Matrixd> playerViewProjection;
         std::optional<FocusCasterBounds> casterBounds;
+        unsigned int carriedEmitterExclusions = 0;
         const auto render = [&](Layer& layer, const Work& work, std::size_t updates) {
             for (std::size_t update = 0; update < updates; ++update)
             {
@@ -523,6 +579,7 @@ namespace SceneUtil
                 const float farPlane = candidate.mFarPlane;
                 const auto& cameras = slot.mCameras[frame % 2];
                 const bool moving = &layer == &mDynamic;
+                const bool carried = &layer == &mCarried;
                 slot.mHasDepth = false;
                 slot.mFocusedProjection.reset();
                 if (moving && i == sPlayerShadowSlot)
@@ -565,9 +622,17 @@ namespace SceneUtil
                         for (std::size_t face = 0; face < cameras.size(); ++face)
                         {
                             auto& cubeFace = *cameras[face];
+                            auto* carriedFace = carried ? static_cast<CarriedLightShadowCamera*>(&cubeFace) : nullptr;
+                            if (carriedFace)
+                            {
+                                carriedFace->mLightId = candidate.mLightId;
+                                carriedFace->mSkippedEmitter = false;
+                            }
                             cubeFace.setProjectionMatrix(projection);
                             cubeFace.setViewMatrixAsLookAt(origin, origin + sFaceDirection[face], sFaceUp[face]);
                             cubeFace.accept(visitor);
+                            if (carriedFace && carriedFace->mSkippedEmitter)
+                                ++carriedEmitterExclusions;
                         }
                         slot.mHasDepth = true;
                     }
@@ -580,9 +645,14 @@ namespace SceneUtil
         };
         render(mStatic, staticWork, staticUpdates);
         render(mDynamic, dynamicWork, dynamicUpdates);
+        // One cubemap per selected carried light, with architecture and actors drawn at the current flame position.
+        render(mCarried, carriedWork, carriedWork.mCount);
 
         bool focusedVisible = false;
-        const auto bind = [&](const Layer& layer, const Work& work, bool persistent) {
+        const auto bind = [&](const Layer& layer, const Work& work) {
+            const bool persistent = &layer == &mStatic;
+            const bool carried = &layer == &mCarried;
+            const bool hasPlayerSlot = &layer == &mDynamic;
             const int channel = persistent ? 0 : 1;
             unsigned int visible = 0;
             osg::Vec2f playerShadow(-1.f, 0.f);
@@ -593,7 +663,7 @@ namespace SceneUtil
                 // A geometry edit queues a redraw. The last completed map remains usable until
                 // the redraw is submitted, so a dirty revision cannot drop a wall of shadows at once.
                 if (!candidate || candidate->mIndex < 0 || !slot.mHasDepth || slot.mLastUpdate < 0.0 || slot.mStrength <= 0.f
-                    || slot.mFarPlane != candidate->mFarPlane)
+                    || slot.mFarPlane != candidate->mFarPlane || (carried && slot.mLastUpdate != frameTime))
                     continue;
                 const double age = frameTime - slot.mLastUpdate;
                 const float freshness = persistent ? 1.f
@@ -607,7 +677,7 @@ namespace SceneUtil
                     = smoothUnit(slot.mStrength) * candidate->mRangeStrength * freshness * positionMatch;
                 if (strength <= 0.f)
                     continue;
-                if (!persistent && i == sPlayerShadowSlot)
+                if (hasPlayerSlot && i == sPlayerShadowSlot)
                 {
                     if (!playerViewProjection)
                         continue;
@@ -616,8 +686,8 @@ namespace SceneUtil
                 else
                 {
                     auto& shadows = lights[candidate->mIndex].mShadows;
-                    shadows[channel] = static_cast<float>(i);
-                    if (!persistent && slot.mFocusedProjection)
+                    shadows[channel] = static_cast<float>(i + (carried ? DynamicSlots : 0));
+                    if (hasPlayerSlot && slot.mFocusedProjection)
                     {
                         focusedVisible = true;
                         // A negative dynamic slot selects its focused layer instead of cube faces.
@@ -631,7 +701,7 @@ namespace SceneUtil
                 }
                 ++visible;
             }
-            if (!persistent)
+            if (hasPlayerSlot)
             {
                 receiver.getOrCreateUniform("omw_PlayerPointShadow", osg::Uniform::FLOAT_VEC2)->set(playerShadow);
                 if (playerShadow.y() > 0.f)
@@ -642,9 +712,10 @@ namespace SceneUtil
                 receiver.setTextureAttribute(mTextureUnit + channel, layer.mDepth, osg::StateAttribute::ON);
             return visible;
         };
-        const auto staticVisible = bind(mStatic, staticWork, true);
-        const auto dynamicVisible = bind(mDynamic, dynamicWork, false);
-        if (staticVisible || dynamicVisible)
+        const auto staticVisible = bind(mStatic, staticWork);
+        const auto dynamicVisible = bind(mDynamic, dynamicWork);
+        const auto carriedVisible = bind(mCarried, carriedWork);
+        if (staticVisible || dynamicVisible || carriedVisible)
         {
             if (focusedVisible && mFocusedDepth)
                 receiver.setTextureAttribute(mTextureUnit + FocusedTextureUnit, mFocusedDepth, osg::StateAttribute::ON);
@@ -656,12 +727,15 @@ namespace SceneUtil
         if (auto* stats = visitor.getCurrentCamera()->getStats())
         {
             const auto statFrame = static_cast<unsigned int>(frame);
-            stats->setAttribute(
-                statFrame, "Point shadow faces", static_cast<double>(6 * (staticUpdates + dynamicUpdates)));
+            stats->setAttribute(statFrame, "Point shadow faces",
+                static_cast<double>(6 * (staticUpdates + dynamicUpdates + carriedWork.mCount)));
             stats->setAttribute(statFrame, "Point shadow static faces", static_cast<double>(6 * staticUpdates));
             stats->setAttribute(statFrame, "Point shadow dynamic faces", static_cast<double>(6 * dynamicUpdates));
             stats->setAttribute(statFrame, "Point shadow cached lights", staticVisible);
             stats->setAttribute(statFrame, "Point shadow moving lights", dynamicVisible);
+            stats->setAttribute(statFrame, "Point shadow carried lights", carriedVisible);
+            stats->setAttribute(statFrame, "Point shadow carried faces", static_cast<double>(6 * carriedWork.mCount));
+            stats->setAttribute(statFrame, "Point shadow carried emitter exclusions", carriedEmitterExclusions);
             stats->setAttribute(statFrame, "Point shadow player light", mDynamic.mSlots[sPlayerShadowSlot].mLightId);
             const auto resident = std::count_if(
                 mStatic.mSlots.begin(), mStatic.mSlots.end(), [](const Slot& slot) { return slot.mLastUpdate >= 0.0; });
