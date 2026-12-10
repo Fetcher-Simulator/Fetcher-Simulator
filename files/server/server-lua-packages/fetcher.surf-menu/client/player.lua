@@ -8,8 +8,9 @@ local I = require('openmw.interfaces')
 local Style = require('scripts.multiplayer.fetcher.character-appearance.client.style')
 
 local v = util.vector2
-local WIDTH, HEIGHT = 760, 558
+local WIDTH, HEIGHT = 760, 568
 local CARD_WIDTH, PHOTO_HEIGHT, CARD_HEIGHT = 354, 199, 234
+local CLOSE_WIDTH, CLOSE_HEIGHT = 112, 34
 local IMAGE_ROOT = 'textures/fetcher/surf_menu/'
 local portraits = {giza = 'giza.dds', kitsune = 'kitsune.dds', mesa = 'mesa.dds', utopia = 'utopia.dds'}
 local root
@@ -72,7 +73,13 @@ local function open(data)
             index = index + 1
         end
     end
-    local button = Style.button('Close', (WIDTH - 100) / 2, HEIGHT - 39, 100, 29)
+    local button = Style.button('Close', (WIDTH - CLOSE_WIDTH) / 2, HEIGHT - CLOSE_HEIGHT - 12,
+        CLOSE_WIDTH, CLOSE_HEIGHT)
+    local label = button.content[1].props
+    label.position = v(4, 4)
+    label.size = v(CLOSE_WIDTH - 8, CLOSE_HEIGHT - 8)
+    label.autoSize = false
+    label.textAlignV = ui.ALIGNMENT.Center
     button.events = {mouseClick = callback(close)}
     contents[#contents + 1] = button
 

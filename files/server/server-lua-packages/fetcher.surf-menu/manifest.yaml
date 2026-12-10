@@ -1,6 +1,6 @@
 manifestVersion: 3
 packageId: fetcher.surf-menu
-packageVersion: 1
+packageVersion: 2
 requiredOpenMWLuaApi: 144
 requiredMultiplayerLuaApi: 12
 dependencies:
