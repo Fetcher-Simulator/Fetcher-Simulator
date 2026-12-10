@@ -927,7 +927,7 @@ namespace MWRender
         }
 
         group->getBound();
-        group->setNodeMask(Mask_Static);
+        group->setNodeMask(Mask_UncachedStatic);
         osg::UserDataContainer* udc = group->getOrCreateUserDataContainer();
         if (activeGrid)
         {
@@ -944,7 +944,7 @@ namespace MWRender
 
     unsigned int ObjectPaging::getNodeMask()
     {
-        return Mask_Static;
+        return Mask_UncachedStatic;
     }
 
     namespace

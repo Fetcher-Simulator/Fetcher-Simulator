@@ -19,6 +19,15 @@ namespace Settings
         using WithIndex::WithIndex;
 
         SettingValue<bool> mEnableShadows{ mIndex, "Shadows", "enable shadows" };
+        SettingValue<bool> mEnablePointLightShadows{ mIndex, "Shadows", "enable point light shadows" };
+        SettingValue<int> mPointLightShadowResolution{ mIndex, "Shadows", "point light shadow resolution",
+            makeClampSanitizerInt(128, 2048) };
+        SettingValue<float> mPointLightShadowDistance{ mIndex, "Shadows", "point light shadow distance",
+            makeClampSanitizerFloat(0.f, 65536.f) };
+        SettingValue<float> mPointLightShadowBias{ mIndex, "Shadows", "point light shadow bias",
+            makeClampSanitizerFloat(0.f, 16.f) };
+        SettingValue<float> mPointLightShadowNormalBias{ mIndex, "Shadows", "point light shadow normal bias",
+            makeClampSanitizerFloat(0.f, 16.f) };
         SettingValue<int> mNumberOfShadowMaps{ mIndex, "Shadows", "number of shadow maps",
             makeClampSanitizerInt(1, 8) };
         SettingValue<float> mMaximumShadowMapDistance{ mIndex, "Shadows", "maximum shadow map distance" };

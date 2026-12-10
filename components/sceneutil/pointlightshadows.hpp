@@ -1,0 +1,77 @@
+#ifndef OPENMW_COMPONENTS_SCENEUTIL_POINTLIGHTSHADOWS_H
+#define OPENMW_COMPONENTS_SCENEUTIL_POINTLIGHTSHADOWS_H
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include <osg/Camera>
+#include <osg/Texture2DArray>
+
+#include "clusteredlighting.hpp"
+
+namespace Settings
+{
+    struct ShadowsCategory;
+}
+
+namespace SceneUtil
+{
+    class LightManager;
+    class MWShadowTechnique;
+
+    class PointLightShadows : public osg::Referenced
+    {
+    public:
+        static constexpr int DynamicSlots = 4;
+        static constexpr int TextureUnits = 2;
+        static constexpr int FocusedTextureUnit = TextureUnits;
+        static constexpr int MaxUpdatesPerFrame = 2;
+
+        PointLightShadows(osg::Group& scene, MWShadowTechnique& shadowTechnique, unsigned int staticCasterMask,
+            unsigned int dynamicCasterMask, unsigned int playerCasterMask, unsigned int focusCasterMask,
+            int textureUnit, int maxArrayLayers, bool highResolutionFocus, const Settings::ShadowsCategory& settings);
+
+        void invalidateStaticGeometry() { mStaticRevision.fetch_add(1, std::memory_order_relaxed); }
+
+        void cull(LightManager& scene, osgUtil::CullVisitor& visitor, osg::StateSet& receiver,
+            const osg::RefMatrix* view, std::size_t frame, std::vector<PointLight>& lights);
+
+    private:
+        struct Slot
+        {
+            std::array<std::array<osg::ref_ptr<osg::Camera>, 6>, 2> mCameras;
+            std::array<osg::ref_ptr<osg::Camera>, 2> mFocusedCameras;
+            int mLightId = -1;
+            float mStrength = 0.f;
+            double mLastUpdate = -1.0;
+            osg::Vec3d mOrigin;
+            float mFarPlane = 0.f;
+            std::uint64_t mStaticRevision = 0;
+            std::optional<osg::Matrixd> mFocusedProjection;
+            bool mHasDepth = false;
+        };
+
+        struct Layer
+        {
+            osg::ref_ptr<osg::Texture2DArray> mDepth;
+            std::vector<Slot> mSlots;
+        };
+
+        Layer mStatic;
+        Layer mDynamic;
+        osg::ref_ptr<osg::Texture2DArray> mFocusedDepth;
+        std::atomic<std::uint64_t> mStaticRevision{ 1 };
+        double mLastFrameTime = -1.0;
+        unsigned int mPlayerCasterMask;
+        unsigned int mFocusCasterMask;
+        int mTextureUnit;
+        float mDistance;
+        float mBias;
+        float mNormalBias;
+    };
+}
+
+#endif

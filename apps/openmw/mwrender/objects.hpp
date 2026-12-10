@@ -26,6 +26,7 @@ namespace MWWorld
 
 namespace SceneUtil
 {
+    class LightManager;
     class UnrefQueue;
 }
 
@@ -61,14 +62,14 @@ namespace MWRender
         typedef std::map<const MWWorld::CellStore*, osg::ref_ptr<osg::Group>> CellMap;
         CellMap mCellSceneNodes;
         PtrAnimationMap mObjects;
-        osg::ref_ptr<osg::Group> mRootNode;
+        osg::ref_ptr<SceneUtil::LightManager> mRootNode;
         Resource::ResourceSystem* mResourceSystem;
         SceneUtil::UnrefQueue& mUnrefQueue;
 
         void insertBegin(const MWWorld::Ptr& ptr);
 
     public:
-        Objects(Resource::ResourceSystem* resourceSystem, const osg::ref_ptr<osg::Group>& rootNode,
+        Objects(Resource::ResourceSystem* resourceSystem, const osg::ref_ptr<SceneUtil::LightManager>& rootNode,
             SceneUtil::UnrefQueue& unrefQueue);
         ~Objects();
 

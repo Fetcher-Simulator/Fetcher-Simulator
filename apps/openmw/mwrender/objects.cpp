@@ -5,6 +5,7 @@
 
 #include <components/misc/resourcehelpers.hpp>
 #include <components/misc/strings/algorithm.hpp>
+#include <components/sceneutil/lightmanager.hpp>
 #include <components/sceneutil/positionattitudetransform.hpp>
 #include <components/sceneutil/unrefqueue.hpp>
 
@@ -20,7 +21,7 @@
 namespace MWRender
 {
 
-    Objects::Objects(Resource::ResourceSystem* resourceSystem, const osg::ref_ptr<osg::Group>& rootNode,
+    Objects::Objects(Resource::ResourceSystem* resourceSystem, const osg::ref_ptr<SceneUtil::LightManager>& rootNode,
         SceneUtil::UnrefQueue& unrefQueue)
         : mRootNode(rootNode)
         , mResourceSystem(resourceSystem)
@@ -74,7 +75,6 @@ namespace MWRender
     void Objects::insertModel(const MWWorld::Ptr& ptr, const std::string& mesh, bool allowLight)
     {
         insertBegin(ptr);
-        ptr.getRefData().getBaseNode()->setNodeMask(Mask_Object);
         bool animated = ptr.getClass().useAnim();
         std::string animationMesh = mesh;
         if (animated && !mesh.empty())
@@ -85,10 +85,14 @@ namespace MWRender
                 animated = false;
         }
 
+        const bool cacheCaster = (ptr.getType() == ESM::REC_STAT || ptr.getType() == ESM::REC_STAT4) && !animated;
+        ptr.getRefData().getBaseNode()->setNodeMask(cacheCaster ? Mask_CachedStatic : Mask_Object);
         osg::ref_ptr<ObjectAnimation> anim(
             new ObjectAnimation(ptr, animationMesh, mResourceSystem, animated, allowLight));
 
         mObjects.emplace(ptr.mRef, std::move(anim));
+        if (cacheCaster)
+            mRootNode->invalidateStaticPointShadows();
     }
 
     void Objects::insertCreature(const MWWorld::Ptr& ptr, const std::string& mesh, bool weaponsShields)
@@ -160,6 +164,8 @@ namespace MWRender
 
             ptr.getRefData().getBaseNode()->getParent(0)->removeChild(ptr.getRefData().getBaseNode());
 
+            if (ptr.getRefData().getBaseNode()->getNodeMask() == Mask_CachedStatic)
+                mRootNode->invalidateStaticPointShadows();
             ptr.getRefData().setBaseNode(nullptr);
             return true;
         }

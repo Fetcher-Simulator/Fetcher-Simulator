@@ -47,10 +47,13 @@ void pointLighting(vec2 screenCoord, vec3 viewDir, vec3 viewPos, vec3 viewNormal
             lcalcConstantAttenuation(i),
             lcalcLinearAttenuation(i),
             lcalcQuadraticAttenuation(i),
-            lcalcRadius(i)
+            lcalcRadius(i),
+            vec4(0.0),
+            vec4(0.0),
+            vec4(0.0)
         );
 #endif
 
-        calcPointLighting(light, viewDir, viewPos, viewNormal, shininess, diffuseLight, ambientLight, specularLight);
+        calcPointLighting(light, viewDir, viewPos, viewNormal, shininess, 1.0, diffuseLight, ambientLight, specularLight);
     }
 }

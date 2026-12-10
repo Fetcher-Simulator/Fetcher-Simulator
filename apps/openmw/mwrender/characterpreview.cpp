@@ -558,7 +558,7 @@ namespace MWRender
             // Frame the actual visible geometry when possible, while retaining the vanilla head-bone camera as a
             // fallback for models whose bounds are missing or invalid.
             osg::ComputeBoundsVisitor boundsVisitor;
-            boundsVisitor.setTraversalMask(~(Mask_ParticleSystem | Mask_Effect));
+            boundsVisitor.setTraversalMask(~(Mask_ParticleSystem | Mask_VisualEffects));
             mPreviewRoot->accept(boundsVisitor);
             const osg::BoundingBox& bounds = boundsVisitor.getBoundingBox();
             if (bounds.valid())

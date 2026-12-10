@@ -28,7 +28,13 @@ namespace SceneUtil
         float mLinear;
         float mQuadratic;
         float mRadius;
+        // Static/dynamic shadow layer indices and their respective strengths.
+        osg::Vec4f mShadows{};
+        osg::Vec4f mTubeAxis{}; // View-space unit axis and half length.
+        osg::Vec4f mTubeFacing{}; // View-space direction away from the backing.
     };
+
+    static_assert(sizeof(PointLight) == 128); // std430 stride of the matching GLSL struct.
 }
 
 #endif

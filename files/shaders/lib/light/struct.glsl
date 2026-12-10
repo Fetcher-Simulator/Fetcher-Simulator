@@ -17,6 +17,9 @@ struct PointLight {
     float linear;
     float quadratic;
     float radius;
+    vec4 shadows;
+    vec4 tubeAxis;
+    vec4 tubeFacing;
 };
 
 #endif

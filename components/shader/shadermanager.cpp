@@ -737,6 +737,9 @@ namespace Shader
             case Slot::ShadowMaps:
                 slotDescr = "shadow maps";
                 break;
+            case Slot::PointShadowMaps:
+                slotDescr = "point light shadow maps";
+                break;
             default:
                 slotDescr = "UNKNOWN";
         }
@@ -783,6 +786,11 @@ namespace Shader
             { "numViews", "1" },
             { "particle", "0" },
             { "particlePointLighting", "1" },
+            { "pointLightShadows", "0" },
+            { "pointShadowTextureUnit", "0" },
+            { "focusedPointShadowSlots", "1" },
+            { "highResolutionFocusedShadows", "0" },
+            { "focusedPointShadowTextureUnit", "0" },
         };
     }
 }

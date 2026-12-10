@@ -32,8 +32,10 @@
 
 #include <components/sceneutil/cullsafeboundsvisitor.hpp>
 #include <components/sceneutil/depth.hpp>
+#include <components/sceneutil/glextensions.hpp>
 #include <components/sceneutil/lightmanager.hpp>
 #include <components/sceneutil/mwshadowtechnique.hpp>
+#include <components/sceneutil/pointlightshadows.hpp>
 #include <components/sceneutil/positionattitudetransform.hpp>
 #include <components/sceneutil/rtt.hpp>
 #include <components/sceneutil/shadow.hpp>
@@ -231,6 +233,9 @@ namespace MWRender
         if (Settings::shadows().mPlayerShadows)
             shadowCastingTraversalMask |= Mask_Player;
 
+        if (Settings::shadows().mActorShadows || Settings::shadows().mPlayerShadows)
+            shadowCastingTraversalMask |= Mask_ActorAttachmentShadow;
+
         int indoorShadowCastingTraversalMask = shadowCastingTraversalMask;
         if (Settings::shadows().mObjectShadows)
             shadowCastingTraversalMask |= (Mask_Object | Mask_Static);
@@ -244,6 +249,36 @@ namespace MWRender
         Shader::ShaderManager::DefineMap globalDefines = Shader::getDefaultDefines();
         Shader::ShaderManager::DefineMap shadowDefines = mShadowManager->getShadowDefines(Settings::shadows());
         Shader::ShaderManager::DefineMap lightDefines = sceneRoot->getLightDefines();
+
+        if (Settings::shadows().mEnablePointLightShadows)
+        {
+            auto& shaderManager = resourceSystem->getSceneManager()->getShaderManager();
+            constexpr int pointShadowUnits = SceneUtil::PointLightShadows::TextureUnits;
+            if (sceneRoot->isClusteredSupported() && !Stereo::getStereo()
+                && SceneUtil::getGLExtensions().maxLayerCount >= 6 * SceneUtil::PointLightShadows::DynamicSlots
+                && shaderManager.getAvailableTextureUnits() >= 10 + pointShadowUnits)
+            {
+                const bool highResolutionFocus = shaderManager.getAvailableTextureUnits() >= 11 + pointShadowUnits;
+                const int unit = shaderManager.reserveGlobalTextureUnits(
+                    Shader::ShaderManager::Slot::PointShadowMaps, pointShadowUnits + (highResolutionFocus ? 1 : 0));
+                const auto staticCasters = Mask_Scene | Mask_CachedStatic | Mask_Terrain;
+                const auto dynamicCasters = Mask_Scene | Mask_UncachedStatic | Mask_Object | Mask_Actor
+                    | Mask_ActorAttachmentShadow;
+                sceneRoot->setPointLightShadows(new SceneUtil::PointLightShadows(
+                    *sceneRoot, mShadowManager->getShadowTechnique(), staticCasters, dynamicCasters, Mask_Player,
+                    Mask_Actor | Mask_Object, unit,
+                    SceneUtil::getGLExtensions().maxLayerCount, highResolutionFocus, Settings::shadows()));
+                globalDefines["pointLightShadows"] = "1";
+                globalDefines["pointShadowTextureUnit"] = std::to_string(unit);
+                globalDefines["focusedPointShadowSlots"] = std::to_string(SceneUtil::PointLightShadows::DynamicSlots - 1);
+                globalDefines["highResolutionFocusedShadows"] = highResolutionFocus ? "1" : "0";
+                globalDefines["focusedPointShadowTextureUnit"]
+                    = std::to_string(unit + SceneUtil::PointLightShadows::FocusedTextureUnit);
+                Log(Debug::Info) << "Point light shadows enabled for the clustered renderer";
+            }
+            else
+                Log(Debug::Warning) << "Point light shadows unavailable for this renderer";
+        }
 
         for (auto itr = shadowDefines.begin(); itr != shadowDefines.end(); itr++)
             globalDefines[itr->first] = itr->second;
@@ -359,6 +394,7 @@ namespace MWRender
         sceneRoot->getOrCreateStateSet()->addUniform(new osg::Uniform("emissiveMult", 1.f));
         sceneRoot->getOrCreateStateSet()->addUniform(new osg::Uniform("specStrength", 1.f));
         sceneRoot->getOrCreateStateSet()->addUniform(new osg::Uniform("distortionStrength", 0.f));
+        sceneRoot->getOrCreateStateSet()->addUniform(new osg::Uniform("omw_IsLocalPlayer", false));
 
         resourceSystem->getSceneManager()->setUpNormalsRTForStateSet(sceneRoot->getOrCreateStateSet(), true);
 
@@ -593,6 +629,7 @@ namespace MWRender
             enableTerrain(true, store->getCell()->getWorldSpace());
             mTerrain->loadCell(store->getCell()->getGridX(), store->getCell()->getGridY());
         }
+        mSceneRoot->invalidateStaticPointShadows();
     }
     void RenderingManager::removeCell(const MWWorld::CellStore* store)
     {
@@ -607,6 +644,7 @@ namespace MWRender
         }
 
         mWater->removeCell(store);
+        mSceneRoot->invalidateStaticPointShadows();
     }
 
     void RenderingManager::enableTerrain(bool enable, ESM::RefId worldspace)
@@ -669,6 +707,7 @@ namespace MWRender
                 mask &= ~sToggleWorldMask;
             mWater->showWorld(enabled);
             wm->setCullMask(mask);
+            mSceneRoot->invalidateStaticPointShadows();
             return enabled;
         }
         else if (mode == Render_NavMesh)
@@ -787,17 +826,29 @@ namespace MWRender
             mCamera->rotateCameraToTrackingPtr();
         }
 
-        ptr.getRefData().getBaseNode()->setAttitude(rot);
+        auto& node = *ptr.getRefData().getBaseNode();
+        const bool movedStatic = node.getNodeMask() == Mask_CachedStatic && node.getAttitude() != rot;
+        node.setAttitude(rot);
+        if (movedStatic)
+            mSceneRoot->invalidateStaticPointShadows();
     }
 
     void RenderingManager::moveObject(const MWWorld::Ptr& ptr, const osg::Vec3f& pos)
     {
-        ptr.getRefData().getBaseNode()->setPosition(pos);
+        auto& node = *ptr.getRefData().getBaseNode();
+        const bool movedStatic = node.getNodeMask() == Mask_CachedStatic && node.getPosition() != pos;
+        node.setPosition(pos);
+        if (movedStatic)
+            mSceneRoot->invalidateStaticPointShadows();
     }
 
     void RenderingManager::scaleObject(const MWWorld::Ptr& ptr, const osg::Vec3f& scale)
     {
-        ptr.getRefData().getBaseNode()->setScale(scale);
+        auto& node = *ptr.getRefData().getBaseNode();
+        const bool movedStatic = node.getNodeMask() == Mask_CachedStatic && node.getScale() != scale;
+        node.setScale(scale);
+        if (movedStatic)
+            mSceneRoot->invalidateStaticPointShadows();
 
         if (ptr == mCamera->getTrackingPtr()) // update height of camera
             mCamera->processViewChange();
@@ -1016,7 +1067,7 @@ namespace MWRender
         mIntersectionVisitor->setIntersector(intersector);
 
         unsigned int mask = ~0u;
-        mask &= ~(Mask_RenderToTexture | Mask_Sky | Mask_Debug | Mask_Effect | Mask_Water | Mask_SimpleWater
+        mask &= ~(Mask_RenderToTexture | Mask_Sky | Mask_Debug | Mask_VisualEffects | Mask_Water | Mask_SimpleWater
             | Mask_Groundcover);
         if (ignorePlayer)
             mask &= ~(Mask_Player);
@@ -1122,6 +1173,7 @@ namespace MWRender
             mPlayerNode = new SceneUtil::PositionAttitudeTransform;
             mPlayerNode->setNodeMask(Mask_Player);
             mPlayerNode->setName("Player Root");
+            mPlayerNode->getOrCreateStateSet()->addUniform(new osg::Uniform("omw_IsLocalPlayer", true));
             mSceneRoot->addChild(mPlayerNode);
             mShadowManager->getShadowTechnique().setPlayerShadowAnchor(mPlayerNode.get());
         }
@@ -1492,7 +1544,7 @@ namespace MWRender
 
         osg::ref_ptr<const osg::Node> node = mResourceSystem->getSceneManager()->getTemplate(modelName);
         osg::ComputeBoundsVisitor computeBoundsVisitor;
-        computeBoundsVisitor.setTraversalMask(~(MWRender::Mask_ParticleSystem | MWRender::Mask_Effect));
+        computeBoundsVisitor.setTraversalMask(~(MWRender::Mask_ParticleSystem | MWRender::Mask_VisualEffects));
         const_cast<osg::Node*>(node.get())->accept(computeBoundsVisitor);
         osg::BoundingBox bounds = computeBoundsVisitor.getBoundingBox();
 
@@ -1544,7 +1596,7 @@ namespace MWRender
         }
 
         SceneUtil::CullSafeBoundsVisitor computeBounds;
-        computeBounds.setTraversalMask(~(MWRender::Mask_ParticleSystem | MWRender::Mask_Effect));
+        computeBounds.setTraversalMask(~(MWRender::Mask_ParticleSystem | MWRender::Mask_VisualEffects));
         rootNode->accept(computeBounds);
 
         return computeBounds.mBoundingBox;

@@ -105,6 +105,9 @@ namespace SceneUtil
 
         // LightSource will affect objects within this radius
         float mRadius;
+        float mTubeHalfLength = 0.f;
+        osg::Vec2f mTubeFacing;
+        bool mWideBulb = false;
 
         int mId;
 
@@ -125,6 +128,15 @@ namespace SceneUtil
 
         /// The LightSource will affect objects within this radius.
         void setRadius(float radius) { mRadius = radius; }
+        bool isWideBulb() const { return mWideBulb; }
+        void setWideBulb(bool value) { mWideBulb = value; }
+        float getTubeHalfLength() const { return mTubeHalfLength; }
+        const osg::Vec2f& getTubeFacing() const { return mTubeFacing; }
+        void setTube(float halfLength, const osg::Vec2f& facing)
+        {
+            mTubeHalfLength = halfLength;
+            mTubeFacing = facing;
+        }
 
         void setActorFade(float alpha) { mActorFade = alpha; }
 
@@ -169,6 +181,7 @@ namespace SceneUtil
     };
 
     class LightManagerCullCallback;
+    class PointLightShadows;
 
     /// @brief Decorator node implementing the rendering of any number of LightSources that can be anywhere in the
     /// subgraph.
@@ -204,6 +217,8 @@ namespace SceneUtil
         /// the lightingMask for a much faster cull and rendering.
         void setLightingMask(size_t mask);
         size_t getLightingMask() const;
+        void setPointLightShadows(PointLightShadows* shadows);
+        void invalidateStaticPointShadows();
 
         /// Internal use only, called automatically by the LightManager's UpdateCallback
         void update(size_t frameNum);
@@ -287,10 +302,17 @@ namespace SceneUtil
     {
     public:
         LightManagerCullCallback(const LightSettings& settings = LightSettings{});
+        ~LightManagerCullCallback() override;
 
         void operator()(LightManager* node, osgUtil::CullVisitor* cv);
 
+        void setPointLightShadows(PointLightShadows* shadows);
+        void invalidateStaticPointShadows();
+
         void reset() { mCache.clear(); }
+
+    private:
+        osg::ref_ptr<PointLightShadows> mPointLightShadows;
 
         struct ViewData
         {

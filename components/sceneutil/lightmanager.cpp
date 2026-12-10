@@ -13,6 +13,7 @@
 #include <components/shader/shadermanager.hpp>
 
 #include "memorybarrier.hpp"
+#include "pointlightshadows.hpp"
 
 namespace
 {
@@ -142,6 +143,8 @@ namespace SceneUtil
     {
     }
 
+    LightManagerCullCallback::~LightManagerCullCallback() = default;
+
     void LightManagerCullCallback::operator()(LightManager* node, osgUtil::CullVisitor* cv)
     {
         if (!(cv->getTraversalMask() & node->getLightingMask()))
@@ -155,16 +158,19 @@ namespace SceneUtil
 
         auto& cache = mCache[cv->getCurrentCamera()];
 
-        float clusterFar = node->getPointLightFadeEnd();
-
-        // TODO: We will need to rethink this once distant lights are a thing.
-        if (clusterFar == 0.f)
-            clusterFar = Constants::CellSizeInUnits;
-
         bool rebuildCluster = false;
+        const bool limitLightDistance = node->getPointLightFadeEnd() > 0.f;
+        float clusterFar = node->getPointLightFadeEnd();
 
         if (node->getClusteredLighting())
         {
+            // The cull projection uses ordinary depth even when the shader renders with reversed Z.
+            double fovy = 60.0, aspectRatio = 1.0, near = 1.0, viewFar = Constants::CellSizeInUnits;
+            cv->getProjectionMatrix()->getPerspective(fovy, aspectRatio, near, viewFar);
+            if (!limitLightDistance)
+                clusterFar = static_cast<float>(viewFar);
+            clusterFar = std::max(clusterFar, static_cast<float>(near + 1.0));
+
             auto& clusterNode = cache.mClusterComputeNode[frameId];
             auto& cullNode = cache.mCullComputeNode[frameId];
 
@@ -209,12 +215,6 @@ namespace SceneUtil
 
             if (rebuildCluster)
             {
-                // When reverse-z is enabled ensure we pass in the "unreversed" projection matrix.
-                // This just makes all the maths constant and easier to deal with in general.
-                // We also work with a projection matrix with a far plane detached from the current camera.
-                double fovy, aspectRatio, near, _;
-                cache.mProjection[frameId].getPerspective(fovy, aspectRatio, near, _);
-
                 const osg::Matrixd projection = osg::Matrixd::perspective(fovy, aspectRatio, near, clusterFar);
 
                 clusterNode->setComputeGroups(mGridSizeX, mGridSizeY, mGridSizeZ);
@@ -237,6 +237,7 @@ namespace SceneUtil
             if (node->getClusteredLighting())
             {
                 stateset->addUniform(new osg::Uniform("clusterFar", clusterFar));
+                stateset->addUniform(new osg::Uniform("pointLightDistanceLimited", limitLightDistance));
                 stateset->addUniform(new osg::Uniform("gridSize",
                     osg::Vec3f(static_cast<float>(mGridSizeX), static_cast<float>(mGridSizeY),
                         static_cast<float>(mGridSizeZ))));
@@ -322,6 +323,13 @@ namespace SceneUtil
                         .mQuadratic = light->getQuadraticAttenuation(),
                         .mRadius = bound.mLightSource->getRadius() * node->getPointLightRadiusMultiplier(),
                     };
+                    if (const float length = bound.mLightSource->getTubeHalfLength(); length > 0.f)
+                    {
+                        const auto& facing = bound.mLightSource->getTubeFacing();
+                        gpuLight.mTubeAxis = osg::Vec4f(0, 0, 1, 0) * (*viewMatrix);
+                        gpuLight.mTubeAxis.w() = length;
+                        gpuLight.mTubeFacing = osg::Vec4f(facing.x(), facing.y(), 0, 0) * (*viewMatrix);
+                    }
 
                     cache.mGPULights[frame % 2]->getData().push_back(gpuLight);
                 }
@@ -330,6 +338,8 @@ namespace SceneUtil
                 auto& lights = cache.mGPULights[frameId]->getData();
                 if (lights.empty())
                     lights.emplace_back();
+                if (mPointLightShadows && cv->getCurrentCamera()->getName() == Constants::SceneCamera)
+                    mPointLightShadows->cull(*node, *cv, *stateset, viewMatrix, frame, lights);
 
                 cache.mPointLightSSBB[frameId]->setSize(cache.mGPULights[frameId]->getTotalDataSize());
                 cache.mGPULights[frameId]->dirty();
@@ -349,6 +359,27 @@ namespace SceneUtil
 
         if (node->getPPLightsBuffer() && cv->getCurrentCamera()->getName() == Constants::SceneCamera)
             node->getPPLightsBuffer()->updateCount(frame);
+    }
+
+    void LightManager::setPointLightShadows(PointLightShadows* shadows)
+    {
+        mCullCallback->setPointLightShadows(shadows);
+    }
+
+    void LightManager::invalidateStaticPointShadows()
+    {
+        mCullCallback->invalidateStaticPointShadows();
+    }
+
+    void LightManagerCullCallback::setPointLightShadows(PointLightShadows* shadows)
+    {
+        mPointLightShadows = shadows;
+    }
+
+    void LightManagerCullCallback::invalidateStaticPointShadows()
+    {
+        if (mPointLightShadows)
+            mPointLightShadows->invalidateStaticGeometry();
     }
 
     LightManager::LightManager(const LightSettings& settings, Resource::ResourceSystem* resourceSystem)
@@ -570,7 +601,8 @@ namespace SceneUtil
 
                 float radius = transform.mLightSource->getRadius() * mPointLightRadiusMultiplier;
 
-                osg::BoundingSphere viewBound(osg::Vec3f(), radius);
+                const float halfLength = mClusteredLighting ? transform.mLightSource->getTubeHalfLength() : 0.f;
+                osg::BoundingSphere viewBound(osg::Vec3f(), radius + halfLength);
                 transformBoundingSphere(worldViewMat, viewBound);
 
                 if (transform.mLightSource->getLastAppliedFrame() != frameNum && mPointLightFadeEnd != 0.f)
@@ -611,7 +643,7 @@ namespace SceneUtil
                     const auto* light = bound.mLightSource->getLight(frameNum);
                     const float radius = bound.mLightSource->getRadius() * mPointLightRadiusMultiplier;
                     osg::BoundingSphere frustumBound = bound.mViewBound;
-                    frustumBound.radius() = radius * 2.f;
+                    frustumBound.radius() = std::max(radius * 2.f, frustumBound.radius());
 
                     bound.mCulled = cullingSet.isCulled(frustumBound);
 
@@ -654,6 +686,9 @@ namespace SceneUtil
     LightSource::LightSource(const LightSource& copy, const osg::CopyOp& copyop)
         : osg::Node(copy, copyop)
         , mRadius(copy.mRadius)
+        , mTubeHalfLength(copy.mTubeHalfLength)
+        , mTubeFacing(copy.mTubeFacing)
+        , mWideBulb(copy.mWideBulb)
         , mActorFade(copy.mActorFade)
         , mLastAppliedFrame(copy.mLastAppliedFrame)
     {

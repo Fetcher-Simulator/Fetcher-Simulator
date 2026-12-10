@@ -19,7 +19,7 @@ bool sphereAABBIntersection(vec3 center, float radius, vec3 aabbMin, vec3 aabbMa
 bool testSphereAABB(int i, Cluster cluster)
 {
     vec3 center = pointLight[i].position.xyz;
-    float radius = pointLight[i].radius;
+    float radius = pointLight[i].radius + pointLight[i].tubeAxis.w;
 
     vec3 aabbMin = cluster.minPoint.xyz;
     vec3 aabbMax = cluster.maxPoint.xyz;
@@ -42,7 +42,7 @@ void main()
         PointLight light = pointLight[i];
 
         vec3 center = light.position.xyz;
-        float radius = light.radius;
+        float radius = light.radius + light.tubeAxis.w;
 
         vec3 aabbMin = g_cluster.minPoint.xyz;
         vec3 aabbMax = g_cluster.maxPoint.xyz;

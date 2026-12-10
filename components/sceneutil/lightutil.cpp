@@ -122,11 +122,27 @@ namespace SceneUtil
         // The minimum scene light radius is 16 in Morrowind
         const float radius = std::max(esmLight.mRadius, 16.f);
         lightSource->setRadius(radius);
+        lightSource->setTube(esmLight.mTubeHalfLength, esmLight.mTubeFacing);
+        lightSource->setWideBulb(esmLight.mWideBulb);
 
         configureLight(light, radius, isExterior);
 
         osg::Vec4f diffuse = esmLight.mColor;
         osg::Vec4f specular = esmLight.mColor; // ESM format doesn't provide specular
+        osg::Vec4f lightAmbient = ambient;
+        if (esmLight.mWideBulb)
+        {
+            // Broad ceiling light with a bounded peak and some diffuse room bounce.
+            light->setConstantAttenuation(1.f);
+            light->setLinearAttenuation(0.35f / radius);
+            light->setQuadraticAttenuation(0.f);
+            diffuse *= 0.62f;
+            specular *= 0.16f;
+            lightAmbient += esmLight.mColor * 0.29f;
+            diffuse.a() = 1.f;
+            specular.a() = 1.f;
+            lightAmbient.a() = ambient.a();
+        }
         if (esmLight.mNegative)
         {
             diffuse *= -1;
@@ -135,7 +151,7 @@ namespace SceneUtil
             specular = osg::Vec4f();
         }
         light->setDiffuse(diffuse);
-        light->setAmbient(ambient);
+        light->setAmbient(lightAmbient);
         light->setSpecular(specular);
 
         lightSource->setLight(light);

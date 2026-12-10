@@ -2,6 +2,7 @@
 #define COMPONENTS_SCENEUTIL_LIGHTCOMMON
 
 #include <osg/Vec4>
+#include <osg/Vec2>
 
 namespace ESM4
 {
@@ -29,6 +30,9 @@ namespace SceneUtil
 
         osg::Vec4 mColor;
         float mRadius;
+        bool mWideBulb = false;
+        float mTubeHalfLength = 0.f;
+        osg::Vec2f mTubeFacing;
     };
 
 }

@@ -34,7 +34,7 @@ namespace MWRender
         Mask_Terrain = (1 << 8),
         Mask_FirstPerson = (1 << 9),
         Mask_Object = (1 << 10),
-        Mask_Static = (1 << 11),
+        Mask_UncachedStatic = (1 << 11),
 
         // child of Sky
         Mask_Sun = (1 << 12),
@@ -56,11 +56,18 @@ namespace MWRender
         Mask_Lighting = (1 << 19),
 
         Mask_Groundcover = (1 << 20),
+        // Opt-in caster bit for non-interactive models attached to actors.
+        Mask_ActorAttachmentShadow = (1 << 21),
+        // Fixed geometry eligible for persistent point-light shadows. Other passes use both static bits.
+        Mask_CachedStatic = (1 << 22),
+        Mask_Static = Mask_UncachedStatic | Mask_CachedStatic,
     };
 
     // Defines masks to remove when using ToggleWorld command
     constexpr inline unsigned int sToggleWorldMask
         = Mask_Actor | Mask_Terrain | Mask_Object | Mask_Static | Mask_Groundcover;
+
+    constexpr unsigned int Mask_VisualEffects = Mask_Effect | Mask_ActorAttachmentShadow;
 
 }
 

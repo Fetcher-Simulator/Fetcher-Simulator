@@ -22,7 +22,9 @@ namespace MWClass
         if (!model.empty())
         {
             renderingInterface.getObjects().insertModel(ptr, model);
-            ptr.getRefData().getBaseNode()->setNodeMask(MWRender::Mask_Static);
+            auto& node = *ptr.getRefData().getBaseNode();
+            if (node.getNodeMask() != MWRender::Mask_CachedStatic)
+                node.setNodeMask(MWRender::Mask_UncachedStatic);
         }
     }
 
