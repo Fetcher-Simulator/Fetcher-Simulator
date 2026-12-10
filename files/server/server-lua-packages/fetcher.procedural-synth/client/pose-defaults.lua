@@ -1,4 +1,4 @@
--- Approved in-game calibrations, updated 2026-11-10. Numeric data only.
+-- Approved in-game calibrations, updated 2026-12-03. Numeric data only.
 -- Offsets retain the package-37 reference frame; do not apply them twice.
 return {
     profiles={
@@ -18,8 +18,8 @@ return {
             propRotation={-8,-14,0},
         },
         drumkit={
-            LFootRotation={-10.3738317757,-10.3738317757,-28.5981308411},
-            LFootTarget={-30.6853582555,21.4953271028,-0.311526479751},
+            LFootRotation={-8.3738317757,0.841121495327,-21.9906542056},
+            LFootTarget={-30.6489096573,12.7283489097,-0.232710280374},
             LKneePole={-1.29113924051,1.31434599156,-0.151898734177},
             RFootRotation={0.841121495327,-11.7757009346,-35.6074766355},
             RFootTarget={-0.311526479751,2.80373831776,-2.64797507788},
@@ -33,7 +33,8 @@ return {
             LRotation={180,142.151898734,-64.8101265823},
             LTarget={-23.0573863983,17,-8.72011251758},
             RPole={3,0,-0.6},
-            RTarget={10.5573863983,17.3301687764,-11.9701125176},
+            RRotation={-10.3797468354,-12.2784810127,-4.6835443038},
+            RTarget={11.6736990155,17.2995780591,-8.72011251758},
             propPosition={11.0109034268,12.5303738318,-18.5},
             propRotation={-8,-15,2},
         },
@@ -269,5 +270,5 @@ return {
         },
     },
     referenceVersion=37,
-    version=95,
+    version=97,
 }

@@ -309,6 +309,7 @@ namespace MWLua
         api["setVisualAttachment"] = [context](const LObject& object, std::string key, std::string model, const sol::table& options) {
             std::string bone=options.get_or<std::string>("bone","Bip01 Spine2");
             const float timeout=options.get_or("timeout",0.5f);
+            const bool castsShadows=options.get_or("castsShadows",false);
             osg::Matrixf transform;
             sol::object value=options.get<sol::object>("transform");
             if (value.is<LuaUtil::TransformM>()) transform=LuaUtil::cast<LuaUtil::TransformM>(value).mM;
@@ -320,10 +321,10 @@ namespace MWLua
                 || model.empty() || model.size()>256 || bone.empty() || bone.size()>128 || !valid
                 || !std::isfinite(timeout) || timeout<0.05f || timeout>2.f)
                 throw std::runtime_error("Invalid visual attachment key, model, bone, transform or timeout");
-            context.mLuaManager->addAction([object=Object(object),key=std::move(key),model=std::move(model),bone=std::move(bone),transform,timeout] {
+            context.mLuaManager->addAction([object=Object(object),key=std::move(key),model=std::move(model),bone=std::move(bone),transform,timeout,castsShadows] {
                 if (object.ptrOrEmpty().isEmpty() || !object.ptr().getRefData().isEnabled()) return;
                 if (auto* animation=MWBase::Environment::get().getWorld()->getAnimation(object.ptr()))
-                    animation->setScriptAttachment(key,model,bone,transform,timeout);
+                    animation->setScriptAttachment(key,model,bone,transform,timeout,castsShadows);
             },"setVisualAttachment");
             return true;
         };

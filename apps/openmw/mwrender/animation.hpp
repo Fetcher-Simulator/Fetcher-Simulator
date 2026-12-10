@@ -240,6 +240,7 @@ namespace MWRender
             std::string model, bone;
             osg::ref_ptr<osg::MatrixTransform> node;
             std::chrono::steady_clock::time_point expires;
+            bool castsShadows = false;
         };
         std::map<std::string, ScriptAttachment, std::less<>> mScriptAttachments;
         void expireScriptAttachments();
@@ -520,7 +521,7 @@ namespace MWRender
         void clearScriptBoneTransforms();
         static constexpr std::size_t MaxScriptAttachments = 12;
         bool setScriptAttachment(std::string_view key, std::string_view model, std::string_view bone,
-            const osg::Matrixf& transform, float timeout);
+            const osg::Matrixf& transform, float timeout, bool castsShadows);
         void clearScriptAttachment(std::string_view key);
         std::size_t scriptAttachmentCount() const { return mScriptAttachments.size(); }
 

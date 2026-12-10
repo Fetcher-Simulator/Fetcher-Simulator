@@ -2234,7 +2234,7 @@ namespace MWRender
     }
 
     bool Animation::setScriptAttachment(std::string_view key, std::string_view model, std::string_view bone,
-        const osg::Matrixf& transform, float timeout)
+        const osg::Matrixf& transform, float timeout, bool castsShadows)
     {
         expireScriptAttachments();
         if (getNodeMap().find(bone)==getNodeMap().end()) return false;
@@ -2245,15 +2245,18 @@ namespace MWRender
         if (it == mScriptAttachments.end() && mScriptAttachments.size() >= MaxScriptAttachments)
             return false;
         auto& value = mScriptAttachments[id];
-        if (!value.node || !value.node->getNumParents() || value.model != model || value.bone != bone)
+        if (!value.node || !value.node->getNumParents() || value.model != model || value.bone != bone
+            || value.castsShadows != castsShadows)
         {
             removeEffect(effect);
             // Keep the full affine transform. Extracting a quaternion from a
             // scaled matrix shifts off-origin pivots, such as a cymbal mount.
             value.node = new osg::MatrixTransform(transform);
-            addEffect(model, effect, true, bone, {}, false, false, std::nullopt, false, Mask_Effect, value.node);
+            const unsigned int mask = castsShadows ? Mask_VisualEffects : Mask_Effect;
+            addEffect(model, effect, true, bone, {}, false, false, std::nullopt, false, mask, value.node);
             value.model = model;
             value.bone = bone;
+            value.castsShadows = castsShadows;
         }
         else if (value.node->getMatrix() != transform)
             value.node->setMatrix(transform);

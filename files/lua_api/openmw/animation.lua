@@ -337,7 +337,8 @@
 -- @param #string key 1..64 ASCII letters/digits/underscore/hyphen; scoped separately from VFX IDs.
 -- @param #string model NIF path, at most 256 bytes.
 -- @param #table options `bone` (default Bip01 Spine2), `transform` (bone-local util.transform),
---   `timeout` (0.05..2 seconds, default 0.5). Finite transform components must be within +/-1000.
+--   `timeout` (0.05..2 seconds, default 0.5), `castsShadows` (boolean, default false).
+--   Finite transform components must be within +/-1000.
 -- @return #boolean True if queued; missing models/bones are checked when the action runs.
 
 --- Removes only this API's attachment with the given key.

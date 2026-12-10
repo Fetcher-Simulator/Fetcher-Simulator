@@ -6,6 +6,9 @@ local vfs=require('openmw.vfs')
 local camera=require('openmw.camera')
 local profiles=require('scripts.multiplayer.fetcher.procedural-synth.client.instrument-profiles')
 local A={};A.__index=A;local v,T=util.vector3,util.transform
+local function attachProp(actor,key,model,transform)
+    anim.setVisualAttachment(actor,key,model,{bone='Bip01',transform=transform,timeout=.6,castsShadows=true})
+end
 function A.new(mp,nearby,self,calibration) return setmetatable({mp=mp,nearby=nearby,self=self,calibration=calibration,objects={},poses={},conductors={},targetActors={}},A) end
 function A:profile(name) return self.calibration and self.calibration:profile(name) or profiles[name] end
 function A:targets(instrument)
@@ -126,18 +129,18 @@ function A:frame(instances,dt,now)
                             end
                             local transform=root:inverse()*(p.pose and p.pose.propTransform or T.identity)*T.move(position)*facing*T.move(profile.position)*profile.rotation
                             p.propPosition=(T.move(position)*facing*T.move(profile.position))*v(0,0,0)
-                            anim.setVisualAttachment(actor,'synth_instrument',p.valveParts and profiles.trumpetBody or profile.model,{bone='Bip01',transform=transform,timeout=.6})
+                            attachProp(actor,'synth_instrument',p.valveParts and profiles.trumpetBody or profile.model,transform)
                             if p.valveParts then
                                 local pressures=p.pose and p.pose.trumpetValves
                                 for valve,part in ipairs(p.valveParts) do
                                     local motion=profiles.trumpetValveTransform(pressures and pressures[valve] or 0)
-                                    anim.setVisualAttachment(actor,part.key,part.model,{bone='Bip01',transform=transform*motion,timeout=.6})
+                                    attachProp(actor,part.key,part.model,transform*motion)
                                 end
                             end
                             if profile.animatedKit then
                                 for _,part in ipairs(profiles.kitParts) do
                                     local motion=profiles.kitPartTransform(part,p.pose and p.pose.drumMotion)
-                                    anim.setVisualAttachment(actor,part.key,part.model,{bone='Bip01',transform=transform*motion,timeout=.6})
+                                    attachProp(actor,part.key,part.model,transform*motion)
                                 end
                             end
                             for _,extra in ipairs(profile.extras or {}) do
@@ -154,7 +157,7 @@ function A:frame(instances,dt,now)
                                     attachment=transform*T.move(offset)*extra.rotation
                                 end
                                 if attachment and (not vfs.fileExists or vfs.fileExists(extra.model)) then
-                                    anim.setVisualAttachment(actor,extra.key,extra.model,{bone='Bip01',transform=attachment,timeout=.6})
+                                    attachProp(actor,extra.key,extra.model,attachment)
                                 end
                             end
                             if r.kind=='npc' or r.instrument=='drumkit' then
@@ -169,7 +172,8 @@ function A:frame(instances,dt,now)
                                     local model='meshes/fetcher/orchestra/'..prop.file..'.nif'
                                     if not vfs.fileExists or vfs.fileExists(model) then
                                         local scale=prop.scale or 1
-                                        anim.setVisualAttachment(actor,prop.key,model,{bone='Bip01',transform=root:inverse()*T.move(actor.position)*actor.rotation*T.move(prop.position)*prop.rotation*T.scale(scale,scale,scale),timeout=.6})
+                                        local attachment=root:inverse()*T.move(actor.position)*actor.rotation*T.move(prop.position)*prop.rotation*T.scale(scale,scale,scale)
+                                        attachProp(actor,prop.key,model,attachment)
                                     end
                                 end
                             end
