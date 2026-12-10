@@ -13,6 +13,12 @@ local MIN_W, MIN_H = 390, 385
 local ROW_Y, ROW_HEIGHT = 113, 25
 local PREFETCH = 10
 local BAR_WIDTH, MIN_THUMB = 14, 22
+local BORDER = 5
+local RESIZE_EDGES = {
+    {-1, -1, 'dresize'},  {0, -1, 'vresize'},  {1, -1, 'dresize2'},
+    {-1,  0, 'hresize'},                     {1,  0, 'hresize'},
+    {-1,  1, 'dresize2'}, {0,  1, 'vresize'},  {1,  1, 'dresize'},
+}
 local downArrow = ui.texture{path = 'textures/omw_menu_scroll_down.dds'}
 local stripe = util.color.rgb(0.105, 0.085, 0.059)
 local track = util.color.rgb(0.14, 0.115, 0.078)
@@ -120,30 +126,60 @@ function Panel:fit(width, height)
     self.y = clamp(self.y, 0, math.max(0, screen.y - self.height * s))
 end
 
-function Panel:followPointer(position)
-    local gesture = self.gesture
-    if gesture.kind == 'scroll' then
-        self:scrollToPointer(position)
-        return
+local function resizeAxis(position, size, oldPosition, oldSize, minimum, available)
+    if size == math.floor(oldSize) then
+        return clamp(position, 0, math.max(0, available - oldSize)), oldSize
     end
-    local delta = position - gesture.start
-    if gesture.kind == 'move' then
-        local screen = windowSize()
-        self.x = clamp(gesture.x + delta.x, 0, math.max(0, screen.x - self.width * self.scale))
-        self.y = clamp(gesture.y + delta.y, 0, math.max(0, screen.y - self.height * self.scale))
-        self.root.layout.props.position = v(self.x, self.y)
-        self.root:update()
-        return
+    if position ~= math.floor(oldPosition) then
+        -- Dragging the left or top edge keeps the opposite edge in place.
+        local farEdge = clamp(position + size, minimum, available)
+        local boundedSize = clamp(size, minimum, farEdge)
+        return farEdge - boundedSize, boundedSize
     end
-    local screen = windowSize()
-    local width = math.min(math.floor(gesture.width + delta.x / self.scale), math.floor((screen.x - self.x) / self.scale))
-    local height = math.min(math.floor(gesture.height + delta.y / self.scale), math.floor((screen.y - self.y) / self.scale))
-    local beforeW, beforeH = self.width, self.height
-    self:fit(width, height)
-    if self.width == beforeW and self.height == beforeH then return end
+    local space = available - oldPosition
+    return oldPosition, clamp(size, math.min(minimum, space), space)
+end
+
+function Panel:finishWindowDrag()
+    local rect, screen, s = self.windowDrag, self.screen, self.scale
+    local width, height
+    self.x, width = resizeAxis(rect.position.x, rect.size.x, self.x, self.width * s,
+        math.min(MIN_W * s, screen.x), screen.x)
+    self.y, height = resizeAxis(rect.position.y, rect.size.y, self.y, self.height * s,
+        math.min(MIN_H * s, screen.y), screen.y)
+    self.width, self.height = width / s, height / s
+    self.windowDrag = nil
     self.offset = math.min(self.offset, self:maxOffset())
     self:fetch(false)
     self:draw()
+end
+
+function Panel:windowTemplate()
+    local frame = Style.frame(0, 0, 0, 0, true)
+    local title = Style.title('Surf Leaderboard', 4, 4, -8, 20, 18)
+    self:scaleLayout(frame)
+    self:scaleLayout(title)
+    frame.props.relativeSize = v(1, 1)
+    for _, child in ipairs(frame.content) do child.props.relativeSize = v(1, 1) end
+    title.props.relativeSize = v(1, 0)
+    local contents = {frame, title,
+        {type = ui.TYPE.Widget, external = {slot = true}, props = {relativeSize = v(1, 1)}},
+        {type = ui.TYPE.Widget, external = {action = true}, props = {
+            position = v(BORDER, BORDER) * self.scale,
+            size = v(-2 * BORDER, 19) * self.scale, relativeSize = v(1, 0)}},
+    }
+    for _, edge in ipairs(RESIZE_EDGES) do
+        local x, y, pointer = edge[1], edge[2], edge[3]
+        contents[#contents + 1] = {type = ui.TYPE.Widget,
+            external = {action = true, move = v(math.max(-x, 0), math.max(-y, 0)), resize = v(x, y)},
+            props = {pointer = pointer,
+                position = v(x == 0 and BORDER or -math.max(x, 0) * BORDER,
+                    y == 0 and BORDER or -math.max(y, 0) * BORDER) * self.scale,
+                size = v(x == 0 and -2 * BORDER or BORDER, y == 0 and -2 * BORDER or BORDER) * self.scale,
+                relativePosition = v(math.max(x, 0), math.max(y, 0)),
+                relativeSize = v(x == 0 and 1 or 0, y == 0 and 1 or 0)}}
+    end
+    return {content = ui.content(contents)}
 end
 
 local function close()
@@ -157,13 +193,9 @@ local function close()
 end
 
 function Panel:draw()
+    -- Updating the root during a native drag resets the captured window geometry.
+    if self.windowDrag then return end
     local w, h = self.width, self.height
-    local title = Style.title('Surf Leaderboard', 4, 4, w - 8, 20, 18)
-    title.events = {mousePress = callback(function(event)
-        if event.button ~= 1 then return end
-        Dropdown.close(self)
-        self.gesture = {kind = 'move', start = event.position, x = self.x, y = self.y}
-    end)}
     local mapsWidth = w - 32
     local maps = button(self.labels[self.map], 16, 40, mapsWidth, function()
         if self.dropdown then Dropdown.close(self); return end
@@ -183,7 +215,7 @@ function Panel:draw()
     local scrollable = self:maxOffset() > 0
     local rowWidth = w - 32 - (scrollable and BAR_WIDTH + 6 or 0)
     local timeX = 16 + rowWidth - 115
-    local contents = {Style.frame(0, 0, w, h, true), title, maps,
+    local contents = {maps,
         Style.label('Rank', 21, 87, 65, 15, true),
         Style.label('Character', 88, 87, timeX - 94, 15, true),
         Style.label('Best time', timeX, 87, 110, 15, true)}
@@ -214,7 +246,7 @@ function Panel:draw()
             Dropdown.close(self)
             local y = (event.position.y - self.y) / self.scale - ROW_Y
             local grab = (y >= thumbTop and y <= thumbTop + thumbHeight) and y - thumbTop or thumbHeight / 2
-            self.gesture = {kind = 'scroll', grab = grab}
+            self.gesture = {grab = grab}
             self:scrollToPointer(event.position)
         end)
         local bar = Style.image(x, ROW_Y, BAR_WIDTH, bodyHeight, track)
@@ -238,13 +270,6 @@ function Panel:draw()
     end)
     contents[#contents + 1] = button('Close', w - 113, h - 47, 88, close)
 
-    local grip = Style.filled(w - 19, h - 19, 14, 14)
-    grip.events = {mousePress = callback(function(event)
-        if event.button ~= 1 then return end
-        Dropdown.close(self)
-        self.gesture = {kind = 'resize', start = event.position, width = self.width, height = self.height}
-    end)}
-    contents[#contents + 1] = grip
     for _, layout in ipairs(contents) do self:scaleLayout(layout) end
     local position, size = v(self.x, self.y), v(w * self.scale, h * self.scale)
     if self.root then
@@ -252,8 +277,13 @@ function Panel:draw()
         self.root.layout.content = ui.content(contents)
         self.root:update()
     else
-        self.root = ui.create{type = ui.TYPE.Widget, layer = 'Windows', props = {position = position, size = size},
-            content = ui.content(contents)}
+        self.root = ui.create{type = ui.TYPE.Window, layer = 'Windows', props = {position = position, size = size},
+            template = self:windowTemplate(), content = ui.content(contents),
+            events = {windowDrag = callback(function(event)
+                Dropdown.close(self)
+                self:dragEnd()
+                self.windowDrag = event
+            end)}}
     end
 end
 
@@ -311,14 +341,16 @@ return {
             if screen.x ~= panel.screen.x or screen.y ~= panel.screen.y then
                 Dropdown.close(panel)
                 panel.gesture = nil
+                panel.windowDrag = nil
                 panel.screen = screen
                 panel:fit(panel.width, panel.height)
                 panel.offset = math.min(panel.offset, panel:maxOffset())
                 panel:fetch(false)
                 panel:draw()
             end
+            if panel.windowDrag and not input.isMouseButtonPressed(1) then panel:finishWindowDrag() end
             if panel.gesture then
-                panel:followPointer(ui.getMousePosition())
+                panel:scrollToPointer(ui.getMousePosition())
                 if not input.isMouseButtonPressed(1) then panel:dragEnd() end
             end
             if panel.wanted and not panel.sentAt and clock >= nextSend then
