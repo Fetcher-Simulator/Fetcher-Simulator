@@ -1042,6 +1042,10 @@ namespace MWRender
 
     void ModVertexAlphaVisitor::apply(osg::Geometry& geometry)
     {
+        // Submit cloud vertex colors directly. Cached display lists can make the cloud layer disappear while panning.
+        if (mType == Clouds)
+            geometry.setUseDisplayList(false);
+
         osg::ref_ptr<osg::Vec4Array> colors = new osg::Vec4Array(geometry.getVertexArray()->getNumElements());
         for (unsigned int i = 0; i < colors->size(); ++i)
         {
