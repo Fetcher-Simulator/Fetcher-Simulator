@@ -26,6 +26,10 @@ Server profiles with an explicit event list must forward `SurfMenu_Travel` to
 `core.eventHandlers.SurfMenu_Travel`. Profiles with a command allowlist can
 enable `surf` and `surfsettings` independently. Settings still require admin access.
 
+The local Giza test profile sets `Config.SPAWN_CELL` to `surf_giza` and
+`Config.DEFAULT_SPAWN` to `{cell = Config.SPAWN_CELL, position = require("surf_giza_route").start}`.
+The profile uses that same start for Giza's entry in `Config.DEFAULT_PLAYER_MARKS`.
+
 Reference values must be finite numbers between 0 and 100. Personal overrides are
 rejected in normalized cells. The native resolver also ignores earlier personal
 physics overrides there, so entering with an already configured override cannot
