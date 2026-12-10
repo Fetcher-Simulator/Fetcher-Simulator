@@ -578,15 +578,6 @@ namespace MWRender
         bool isBeast = mNpc->mAppearance.animationRig == 2
             || (mNpc->mAppearance.animationRig == 0 && (race->mData.mFlags & ESM::Race::Beast) != 0);
 
-        std::string_view base;
-        if (!isWerewolf)
-        {
-            if (!is1stPerson)
-                base = Settings::models().mXbaseanim.get().value();
-            else
-                base = Settings::models().mXbaseanim1st.get().value();
-        }
-
         const std::string defaultSkeleton = Misc::ResourceHelpers::correctActorModelPath(
             VFS::Path::toNormalized(getActorSkeleton(is1stPerson, isFemale, isBeast, isWerewolf)),
             mResourceSystem->getVFS());
@@ -604,11 +595,13 @@ namespace MWRender
 
         updateParts();
 
-        if (!base.empty())
+        const auto& models = Settings::models();
+        const std::string& base = is1stPerson ? models.mXbaseanim1st.get().value() : models.mXbaseanim.get().value();
+        // Load shared groups first. The female and beast sources supply overrides
+        // for particular groups, such as walking, and rely on this source for idles.
+        if (!isWerewolf && base != defaultSkeleton && !base.empty())
             addAnimSource(base, smodel);
-
-        if (defaultSkeleton != base)
-            addAnimSource(defaultSkeleton, smodel);
+        addAnimSource(defaultSkeleton, smodel);
 
         if (isCustomModel)
             addAnimSource(smodel, smodel);
