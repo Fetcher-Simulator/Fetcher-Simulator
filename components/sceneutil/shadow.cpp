@@ -1,10 +1,16 @@
 #include "shadow.hpp"
 
+#include <cmath>
+#include <iomanip>
+#include <sstream>
+
 #include <osgShadow/ShadowSettings>
 #include <osgShadow/ShadowedScene>
 
+#include <components/debug/debuglog.hpp>
 #include <components/misc/strings/algorithm.hpp>
 #include <components/settings/categories/shadows.hpp>
+#include <components/settings/settings.hpp>
 #include <components/stereo/stereomanager.hpp>
 
 #include "mwshadowtechnique.hpp"
@@ -42,6 +48,8 @@ namespace SceneUtil
         const int numberOfShadowMapsPerLight = settings.mNumberOfShadowMaps;
 
         mShadowSettings->setNumShadowMapsPerLight(numberOfShadowMapsPerLight);
+        mShadowTechnique->setPlayerShadowFocus(settings.mPlayerShadows && numberOfShadowMapsPerLight >= 4
+            && !Stereo::getStereo());
         mShadowSettings->setBaseShadowTextureUnit(shaderManager.reserveGlobalTextureUnits(
             Shader::ShaderManager::Slot::ShadowMaps, numberOfShadowMapsPerLight));
 
@@ -67,7 +75,60 @@ namespace SceneUtil
         mShadowTechnique->setSplitPointUniformLogarithmicRatio(settings.mSplitPointUniformLogarithmicRatio);
         mShadowTechnique->setSplitPointDeltaBias(settings.mSplitPointBias);
 
-        mShadowTechnique->setPolygonOffset(settings.mPolygonOffsetFactor, settings.mPolygonOffsetUnits);
+        mRegionalShadowCell.clear();
+        mRegionalShadowBounds = {};
+        if (const auto& region = settings.mRegionalShadowFocus.get(); !region.empty())
+        {
+            std::istringstream input(region);
+            std::string cell;
+            input >> std::quoted(cell) >> std::ws;
+            for (auto& bounds : mRegionalShadowBounds)
+            {
+                if (!input || input.eof())
+                    break;
+                osg::Vec3d min, max;
+                input >> min.x() >> min.y() >> min.z() >> max.x() >> max.y() >> max.z();
+                if (!input || !std::isfinite(min.x()) || !std::isfinite(min.y()) || !std::isfinite(min.z())
+                    || !std::isfinite(max.x()) || !std::isfinite(max.y()) || !std::isfinite(max.z())
+                    || min.x() >= max.x() || min.y() >= max.y() || min.z() >= max.z())
+                {
+                    input.setstate(std::ios::failbit);
+                    break;
+                }
+                bounds.set(min, max);
+                if (!input.eof())
+                    input >> std::ws;
+            }
+            if (!input.fail() && input.eof() && !cell.empty() && mRegionalShadowBounds[0].valid())
+                mRegionalShadowCell = std::move(cell);
+            else
+            {
+                mRegionalShadowBounds = {};
+                Log(Debug::Warning) << "Invalid [Shadows] regional shadow focus";
+            }
+        }
+
+        mDefaultPolygonOffset = { settings.mPolygonOffsetFactor, settings.mPolygonOffsetUnits };
+        mRegionalPolygonOffsetCell.clear();
+        const auto regionOffset = Settings::Manager::getOrDefault<std::string>(
+            "regional shadow polygon offset", "Shadows", {});
+        if (!regionOffset.empty())
+        {
+            std::istringstream input(regionOffset);
+            std::string cell;
+            float factor = 0.f;
+            float units = 0.f;
+            const bool parsed = static_cast<bool>(input >> std::quoted(cell) >> factor >> units);
+            input >> std::ws;
+            if (parsed && input.eof() && !cell.empty() && std::isfinite(factor) && std::isfinite(units))
+            {
+                mRegionalPolygonOffsetCell = std::move(cell);
+                mRegionalPolygonOffset = { factor, units };
+            }
+            else
+                Log(Debug::Warning) << "Invalid [Shadows] regional shadow polygon offset";
+        }
+        mShadowTechnique->setPolygonOffset(mDefaultPolygonOffset[0], mDefaultPolygonOffset[1]);
 
         if (settings.mUseFrontFaceCulling)
             mShadowTechnique->enableFrontFaceCulling();
@@ -80,6 +141,18 @@ namespace SceneUtil
             mShadowTechnique->enableDebugHUD();
         else
             mShadowTechnique->disableDebugHUD();
+    }
+
+    void ShadowManager::setPlayerCell(std::string_view name)
+    {
+        mShadowTechnique->setRegionalShadowBounds(
+            !mRegionalShadowCell.empty() && Misc::StringUtils::ciEqual(name, mRegionalShadowCell)
+                ? mRegionalShadowBounds : std::array<osg::BoundingBoxd, 2>{});
+        const auto& offset = !mRegionalPolygonOffsetCell.empty()
+                && Misc::StringUtils::ciEqual(name, mRegionalPolygonOffsetCell)
+            ? mRegionalPolygonOffset
+            : mDefaultPolygonOffset;
+        mShadowTechnique->setPolygonOffset(offset[0], offset[1]);
     }
 
     void ShadowManager::disableShadowsForStateSet(osg::StateSet& stateset) const

@@ -26,6 +26,7 @@ namespace Settings
         SettingValue<float> mSplitPointUniformLogarithmicRatio{ mIndex, "Shadows",
             "split point uniform logarithmic ratio", makeClampSanitizerFloat(0, 1) };
         SettingValue<float> mSplitPointBias{ mIndex, "Shadows", "split point bias" };
+        SettingValue<std::string> mRegionalShadowFocus{ mIndex, "Shadows", "regional shadow focus" };
         SettingValue<bool> mEnableDebugHud{ mIndex, "Shadows", "enable debug hud" };
         SettingValue<bool> mEnableDebugOverlay{ mIndex, "Shadows", "enable debug overlay" };
         SettingValue<std::string> mComputeSceneBounds{ mIndex, "Shadows", "compute scene bounds",

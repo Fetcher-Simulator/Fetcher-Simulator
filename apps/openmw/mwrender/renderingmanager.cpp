@@ -33,6 +33,7 @@
 #include <components/sceneutil/cullsafeboundsvisitor.hpp>
 #include <components/sceneutil/depth.hpp>
 #include <components/sceneutil/lightmanager.hpp>
+#include <components/sceneutil/mwshadowtechnique.hpp>
 #include <components/sceneutil/positionattitudetransform.hpp>
 #include <components/sceneutil/rtt.hpp>
 #include <components/sceneutil/shadow.hpp>
@@ -761,6 +762,8 @@ namespace MWRender
 
     void RenderingManager::updatePlayerPtr(const MWWorld::Ptr& ptr)
     {
+        mShadowManager->setPlayerCell(ptr.isInCell() && !ptr.getCell()->isExterior()
+                ? ptr.getCell()->getCell()->getNameId() : std::string_view{});
         if (mPlayerAnimation.get())
         {
             setupPlayer(ptr);
@@ -771,6 +774,7 @@ namespace MWRender
 
     void RenderingManager::removePlayer(const MWWorld::Ptr& player)
     {
+        mShadowManager->setPlayerCell({});
         mWater->removeEmitter(player);
     }
 
@@ -1119,6 +1123,7 @@ namespace MWRender
             mPlayerNode->setNodeMask(Mask_Player);
             mPlayerNode->setName("Player Root");
             mSceneRoot->addChild(mPlayerNode);
+            mShadowManager->getShadowTechnique().setPlayerShadowAnchor(mPlayerNode.get());
         }
 
         mPlayerNode->setUserDataContainer(new osg::DefaultUserDataContainer);

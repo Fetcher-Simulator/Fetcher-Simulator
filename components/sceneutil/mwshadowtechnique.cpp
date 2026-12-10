@@ -26,10 +26,13 @@
 #include <osg/Depth>
 #include <osg/ClipControl>
 
+#include <algorithm>
+#include <cmath>
 #include <sstream>
 #include <vector>
 
 #include "glextensions.hpp"
+#include "positionattitudetransform.hpp"
 #include "shadowsbin.hpp"
 
 // NOLINTBEGIN(readability-identifier-naming)
@@ -40,6 +43,131 @@ using namespace osgShadow;
 using namespace SceneUtil;
 
 #define dbl_max std::numeric_limits<double>::max()
+
+constexpr double sPlayerShadowRadius = 512.0;
+
+osg::Vec2s getShadowMapSize(const ShadowSettings& settings, bool focused)
+{
+    if (settings.getDebugDraw())
+        return osg::Vec2s(512, 512);
+    const auto size = settings.getTextureSize();
+    if (focused)
+        return osg::Vec2s(static_cast<short>(std::min(2 * size.x(), 4096)),
+            static_cast<short>(std::min(2 * size.y(), 4096)));
+    return size;
+}
+
+osg::Vec3d directionalShadowRight(const osg::Vec3d& lightDirection, const osg::Vec3d* receiverHalfSize = nullptr)
+{
+    const osg::Vec3d upAxis
+        = std::abs(lightDirection.z()) < 0.99 ? osg::Vec3d(0, 0, 1) : osg::Vec3d(0, 1, 0);
+    osg::Vec3d right = lightDirection ^ upAxis;
+    right.normalize();
+    if (receiverHalfSize)
+    {
+        const double thin = std::min(receiverHalfSize->x(), receiverHalfSize->y());
+        const double wide = std::max(receiverHalfSize->x(), receiverHalfSize->y());
+        if (4.0 * thin < std::min(wide, receiverHalfSize->z()))
+        {
+            // Align one texel axis with horizontal edges on a narrow wall region.
+            const osg::Vec3d wallAxis = receiverHalfSize->x() > receiverHalfSize->y()
+                ? osg::Vec3d(1, 0, 0) : osg::Vec3d(0, 1, 0);
+            osg::Vec3d wallRight = wallAxis - lightDirection * (wallAxis * lightDirection);
+            if (wallRight.normalize() > 1e-5)
+                right = wallRight;
+        }
+    }
+    return right;
+}
+
+void setDirectionalShadowCamera(osg::Camera& camera, osg::Vec3d center, const osg::Vec2d& extent,
+    double receiverReach, const osg::Vec3d& lightDirection, const osg::Vec3d& right,
+    const osg::BoundingSphere& sceneBounds, double casterReach = 0.0)
+{
+    const osg::Vec3d up = right ^ lightDirection;
+    const double width = camera.getViewport()->width();
+    const double height = camera.getViewport()->height();
+    const double texelX = 2.0 * extent.x() / width;
+    const double texelY = 2.0 * extent.y() / height;
+    const double x = std::round((center * right) / texelX) * texelX;
+    const double y = std::round((center * up) / texelY) * texelY;
+
+    // Include sunward casters outside the player's viewing frustum.
+    const double depth = center * lightDirection;
+    const double depthExtent = std::max(extent.x(), extent.y());
+    double startDepth = depth - std::max(depthExtent, casterReach);
+    if (sceneBounds.valid())
+        startDepth = std::min(startDepth, osg::Vec3d(sceneBounds.center()) * lightDirection - sceneBounds.radius());
+    startDepth -= 1.0;
+    // Write the basis directly so its orientation does not depend on subtracting
+    // two large, nearly identical world positions.
+    camera.setViewMatrix(osg::Matrixd(
+        right.x(), up.x(), -lightDirection.x(), 0.0,
+        right.y(), up.y(), -lightDirection.y(), 0.0,
+        right.z(), up.z(), -lightDirection.z(), 0.0,
+        -x, -y, startDepth, 1.0));
+    camera.setProjectionMatrixAsOrtho(-extent.x(), extent.x(), -extent.y(), extent.y(), 0.0,
+        depth + std::max(depthExtent, receiverReach) + 1.0 - startDepth);
+}
+
+void configureStableDirectionalMap(osg::Camera& camera, const osg::Vec3d& center, double radius, double receiverReach,
+    const osg::Vec3d& lightDirection, const osg::BoundingSphere& sceneBounds, const osg::Vec3d* receiverHalfSize = nullptr)
+{
+    const osg::Vec3d right = directionalShadowRight(lightDirection, receiverHalfSize);
+    const double snapMargin = 1.0 - 4.0 / std::min(camera.getViewport()->width(), camera.getViewport()->height());
+    osg::Vec2d extent(radius / snapMargin, radius / snapMargin);
+    if (receiverHalfSize)
+    {
+        const auto projectedRadius = [&](const osg::Vec3d& axis)
+        {
+            return osg::Vec3d(std::abs(axis.x()), std::abs(axis.y()), std::abs(axis.z())) * *receiverHalfSize;
+        };
+        // The outer five percent of the map hands off to the surrounding world cascades.
+        const double usable = 0.9 * snapMargin;
+        extent.set(projectedRadius(right) / usable, projectedRadius(right ^ lightDirection) / usable);
+    }
+    setDirectionalShadowCamera(camera, center, extent, receiverReach, lightDirection, right, sceneBounds);
+}
+
+double stableShadowTexel(double required, double previous)
+{
+    // Discrete scales keep the grid still as the frustum turns. Leave room before shrinking
+    // so a small reversal at the threshold cannot alternate between two scales.
+    if (required <= previous && required >= previous * 0.6)
+        return previous;
+    const double powerOfTwo = std::exp2(std::ceil(std::log2(required)));
+    return powerOfTwo * 0.75 >= required ? powerOfTwo * 0.75 : powerOfTwo;
+}
+
+void configureStableDirectionalCascade(osg::Camera& camera, const osg::Vec3d& eye,
+    const std::array<osg::Vec3d, 4>& viewRays, const osg::Vec3d& lightDirection, double splitNear, double splitFar,
+    double cameraFar, const osg::BoundingSphere& sceneBounds, osg::Vec2d& texel)
+{
+    const osg::Vec3d right = directionalShadowRight(lightDirection);
+    const osg::Vec3d up = right ^ lightDirection;
+    osg::BoundingBoxd projected;
+    double farthestReceiver = 0.0;
+    for (const osg::Vec3d& ray : viewRays)
+    {
+        const osg::Vec3d corner(ray * right, ray * up, ray * lightDirection);
+        projected.expandBy(corner * splitNear);
+        projected.expandBy(corner * splitFar);
+        farthestReceiver = std::max(farthestReceiver, corner.z() * cameraFar);
+    }
+
+    const osg::Vec3d size = projected._max - projected._min;
+    const double width = camera.getViewport()->width();
+    const double height = camera.getViewport()->height();
+    // Reserve a fade band and enough room for the texel snap on all four edges.
+    texel.x() = stableShadowTexel(std::max(size.x() / (width * 0.9 - 4.0), 1e-5), texel.x());
+    texel.y() = stableShadowTexel(std::max(size.y() / (height * 0.9 - 4.0), 1e-5), texel.y());
+    const osg::Vec3d midpoint = projected.center();
+    const osg::Vec3d center = eye + right * midpoint.x() + up * midpoint.y() + lightDirection * midpoint.z();
+    const osg::Vec2d extent(texel.x() * width * 0.5, texel.y() * height * 0.5);
+    // Keep the light-depth range conservative so a receiver hands off in the XY fade band.
+    setDirectionalShadowCamera(camera, center, extent, farthestReceiver - midpoint.z(), lightDirection, right,
+        sceneBounds, size.z() * 0.5);
+}
 
 //////////////////////////////////////////////////////////////////
 // fragment shader
@@ -530,7 +658,7 @@ void MWShadowTechnique::LightData::setLightData(osg::RefMatrix* lm, const osg::L
 //
 // ShadowData
 //
-MWShadowTechnique::ShadowData::ShadowData(MWShadowTechnique::ViewDependentData* vdd):
+MWShadowTechnique::ShadowData::ShadowData(MWShadowTechnique::ViewDependentData* vdd, bool focused):
     _viewDependentData(vdd),
     _textureUnit(0),
     _sm_i(0)
@@ -543,7 +671,7 @@ MWShadowTechnique::ShadowData::ShadowData(MWShadowTechnique::ViewDependentData* 
     // set up the texture
     _texture = new osg::Texture2D;
 
-    osg::Vec2s textureSize = debug ? osg::Vec2s(512,512) : settings->getTextureSize();
+    osg::Vec2s textureSize = getShadowMapSize(*settings, focused);
     _texture->setTextureSize(textureSize.x(), textureSize.y());
 
     if (debug)
@@ -566,7 +694,7 @@ MWShadowTechnique::ShadowData::ShadowData(MWShadowTechnique::ViewDependentData* 
 
     // set up the camera
     _camera = new osg::Camera;
-    _camera->setName("ShadowCamera");
+    _camera->setName(focused ? "Player Sun Shadow" : "ShadowCamera");
     _camera->setReferenceFrame(osg::Camera::ABSOLUTE_RF_INHERIT_VIEWPOINT);
 #ifndef __APPLE__ // workaround shadow issue on macOS, https://gitlab.com/OpenMW/openmw/-/issues/6057
     _camera->setImplicitBufferAttachmentMask(0, 0);
@@ -819,11 +947,19 @@ MWShadowTechnique::MWShadowTechnique():
 
 MWShadowTechnique::MWShadowTechnique(const MWShadowTechnique& vdsm, const osg::CopyOp& copyop):
     ShadowTechnique(vdsm,copyop)
+    , mPlayerShadowFocus(vdsm.mPlayerShadowFocus)
+    , mPlayerShadowAnchor(vdsm.mPlayerShadowAnchor)
+    , mRegionalShadowBounds(vdsm.mRegionalShadowBounds)
     , _castingPrograms(vdsm._castingPrograms)
 {
     _shadowRecievingPlaceholderStateSet = new osg::StateSet;
     _enableShadows = vdsm._enableShadows;
     mSetDummyStateWhenDisabled = vdsm.mSetDummyStateWhenDisabled;
+}
+
+void MWShadowTechnique::setPlayerShadowAnchor(PositionAttitudeTransform* anchor)
+{
+    mPlayerShadowAnchor = anchor;
 }
 
 MWShadowTechnique::~MWShadowTechnique()
@@ -936,6 +1072,28 @@ void SceneUtil::MWShadowTechnique::setupCastingShader(Shader::ShaderManager & sh
                                                                                     {"useGPUShader4", useGPUShader4}
                                                                                   }));
     }
+}
+
+osg::ref_ptr<osg::StateSet> MWShadowTechnique::createPointLightCasterStateSet() const
+{
+    osg::ref_ptr<osg::StateSet> stateSet = new osg::StateSet;
+    const auto overrideMode = osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE;
+    stateSet->setAttribute(_castingPrograms[GL_ALWAYS - GL_NEVER], overrideMode);
+    osg::ref_ptr<osg::Image> image = new osg::Image;
+    image->allocateImage(1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+    *reinterpret_cast<osg::Vec4ub*>(image->data()) = osg::Vec4ub(255, 255, 255, 255);
+    stateSet->setTextureAttribute(0, new osg::Texture2D(image), osg::StateAttribute::ON);
+    stateSet->addUniform(new osg::Uniform("diffuseMap", 0));
+    stateSet->addUniform(new osg::Uniform("useDiffuseMapForShadowAlpha", true));
+    stateSet->addUniform(new osg::Uniform("alphaTestShadows", false));
+    stateSet->setAttributeAndModes(new osg::Depth(osg::Depth::LESS), overrideMode);
+    // Cover the depth difference between neighboring filter taps on grazing surfaces.
+    stateSet->setAttribute(new osg::PolygonOffset(1.5f, 2.f), overrideMode);
+    stateSet->setMode(GL_POLYGON_OFFSET_FILL, overrideMode);
+    stateSet->setAttribute(new osg::ClipControl(osg::ClipControl::LOWER_LEFT, osg::ClipControl::NEGATIVE_ONE_TO_ONE),
+        overrideMode);
+    stateSet->setMode(GL_CULL_FACE, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
+    return stateSet;
 }
 
 MWShadowTechnique::ViewDependentData* MWShadowTechnique::createViewDependentData(osgUtil::CullVisitor* /*cv*/)
@@ -1205,6 +1363,41 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
     previous_sdl.swap(sdl);
 
     unsigned int numShadowMapsPerLight = settings->getNumShadowMapsPerLight();
+    double left, right, bottom, top, cameraNear, cameraFar;
+    bool stableView = false;
+    std::array<osg::Vec3d, 4> viewRays;
+    if (!orthographicViewFrustum && !frustum.useCustomClipSpace
+        && settings->getMultipleShadowMapHint() == ShadowSettings::CASCADED
+        && std::min(settings->getTextureSize().x(), settings->getTextureSize().y()) > 8
+        && viewProjectionMatrix.getFrustum(left, right, bottom, top, cameraNear, cameraFar) && cameraNear > 0.0)
+    {
+        cameraFar = std::min(cameraFar, settings->getMaximumShadowMapDistance());
+        if (cameraFar > cameraNear)
+        {
+            stableView = true;
+            const osg::Matrixd inverseView = osg::Matrixd::inverse(frustum.modelViewMatrix);
+            unsigned int corner = 0;
+            for (double x : { left, right })
+                for (double y : { bottom, top })
+                    viewRays[corner++] = osg::Matrixd::transform3x3(
+                        osg::Vec3d(x / cameraNear, y / cameraNear, -1.0), inverseView);
+        }
+    }
+    const auto stableSplit = [&](unsigned int split, unsigned int count)
+    {
+        if (split == 0)
+            return cameraNear;
+        if (split == count)
+            return cameraFar;
+        const double fraction = static_cast<double>(split) / count;
+        // Allocate detail across useful viewing distances instead of spending the logarithmic
+        // splits on the clipping plane. Adjacent logarithmic ranges grow by at most four.
+        const double detailNear = std::max(cameraNear, std::ldexp(cameraFar, -2 * static_cast<int>(count)));
+        const double logarithmic = detailNear * std::pow(cameraFar / detailNear, fraction);
+        const double uniform = cameraNear + (cameraFar - cameraNear) * fraction;
+        return std::clamp(_splitPointUniformLogRatio * logarithmic + (1.0 - _splitPointUniformLogRatio) * uniform
+            + _splitPointDeltaBias, cameraNear, cameraFar);
+    };
 
     LightDataList& pll = vdd->getLightDataList();
     for(LightDataList::iterator itr = pll.begin();
@@ -1215,13 +1408,24 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
         //    create a list of light/shadow map data structures
 
         LightData& pl = **itr;
+        const bool stableDirectional = pl.directionalLight && stableView;
+        const bool playerFocus = stableDirectional && mPlayerShadowFocus && mPlayerShadowAnchor.valid();
+        const unsigned int firstWorldMap = playerFocus ? 1u : 0u;
+        const unsigned int worldCount = numShadowMapsPerLight - firstWorldMap;
+        const unsigned int regionalCount = stableDirectional && worldCount >= 4 && mRegionalShadowBounds[0].valid()
+            ? (mRegionalShadowBounds[1].valid() ? 2u : 1u) : 0u;
+        const unsigned int nearWorldCount = regionalCount == 2 ? 0u : 1u;
+        const unsigned int firstRegionalMap = firstWorldMap + nearWorldCount;
+        const unsigned int pastRegionalMaps = firstRegionalMap + regionalCount;
 
         // 3.1 compute light space polytope
         //
-        osg::Polytope polytope = computeLightViewFrustumPolytope(frustum, pl);
+        osg::Polytope polytope;
+        if (!stableDirectional)
+            polytope = computeLightViewFrustumPolytope(frustum, pl);
 
         // if polytope is empty then no rendering.
-        if (polytope.empty())
+        if (!stableDirectional && polytope.empty())
         {
             OSG_NOTICE<<"Polytope empty no shadow to render"<<std::endl;
             continue;
@@ -1231,7 +1435,7 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
         //
         osg::Matrixd projectionMatrix;
         osg::Matrixd viewMatrix;
-        if (!computeShadowCameraSettings(frustum, pl, projectionMatrix, viewMatrix))
+        if (!stableDirectional && !computeShadowCameraSettings(frustum, pl, projectionMatrix, viewMatrix))
         {
             OSG_NOTICE<<"No valid Camera settings, no shadow to render"<<std::endl;
             continue;
@@ -1239,7 +1443,7 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
 
         // if we are using multiple shadow maps and CastShadowTraversalMask is being used
         // traverse the scene to compute the extents of the objects
-        if (/*numShadowMapsPerLight>1 &&*/ (_shadowedScene->getCastsShadowTraversalMask() & _worldMask) == 0)
+        if (!stableDirectional && (_shadowedScene->getCastsShadowTraversalMask() & _worldMask) == 0)
         {
             // osg::ElapsedTime timer;
 
@@ -1357,7 +1561,7 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
             if (previous_sdl.empty())
             {
                 OSG_INFO<<"Create new ShadowData"<<std::endl;
-                sd = new ShadowData(vdd);
+                sd = new ShadowData(vdd, sm_i == 0 && mPlayerShadowFocus);
             }
             else
             {
@@ -1368,8 +1572,36 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
 
             osg::ref_ptr<osg::Camera> camera = sd->_camera;
 
-            camera->setProjectionMatrix(projectionMatrix);
-            camera->setViewMatrix(viewMatrix);
+            if (sm_i < firstWorldMap)
+            {
+                const osg::Vec3d center = osg::Vec3d(mPlayerShadowAnchor->getPosition()) + osg::Vec3d(0, 0, 55.0);
+                configureStableDirectionalMap(*camera, center, sPlayerShadowRadius, cameraFar,
+                    pl.lightDir, _shadowedScene->getBound());
+            }
+            else if (sm_i >= firstRegionalMap && sm_i < pastRegionalMaps)
+            {
+                const auto& bounds = mRegionalShadowBounds[sm_i - firstRegionalMap];
+                const osg::Vec3d halfSize = (bounds._max - bounds._min) * 0.5;
+                configureStableDirectionalMap(*camera, bounds.center(), 0.0, cameraFar,
+                    pl.lightDir, _shadowedScene->getBound(), &halfSize);
+            }
+            else if (stableDirectional)
+            {
+                const unsigned int worldIndex = sm_i - firstWorldMap - (sm_i >= pastRegionalMaps ? regionalCount : 0u);
+                // Merge the world splits replaced by the regional maps into the next surviving split.
+                const auto splitIndex = [&](unsigned int split)
+                {
+                    return split + (split > nearWorldCount ? regionalCount : 0u);
+                };
+                configureStableDirectionalCascade(*camera, frustum.eye, viewRays, pl.lightDir,
+                    stableSplit(splitIndex(worldIndex), worldCount), stableSplit(splitIndex(worldIndex + 1), worldCount),
+                    cameraFar, _shadowedScene->getBound(), sd->_stableTexelSize);
+            }
+            else
+            {
+                camera->setProjectionMatrix(projectionMatrix);
+                camera->setViewMatrix(viewMatrix);
+            }
 
             if (settings->getDebugDraw())
             {
@@ -1391,7 +1623,7 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
 
             double cascaseNear = reducedNear;
             double cascadeFar = reducedFar;
-            if (numShadowMapsPerLight>1)
+            if (!stableDirectional && numShadowMapsPerLight>1)
             {
                 // compute the start and end range in non-dimensional coords
 #if 0
@@ -1499,14 +1731,14 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
             }
 
             std::vector<osg::Plane> extraPlanes;
-            if (settings->getMultipleShadowMapHint() == ShadowSettings::CASCADED)
+            if (!stableDirectional && settings->getMultipleShadowMapHint() == ShadowSettings::CASCADED)
             {
                 cropShadowCameraToMainFrustum(frustum, camera, cascaseNear, cascadeFar, extraPlanes);
                 for (const auto& plane : extraPlanes)
                     local_polytope.getPlaneList().push_back(plane);
                 local_polytope.setupMask();
             }
-            else
+            else if (!stableDirectional)
                 cropShadowCameraToMainFrustum(frustum, camera, reducedNear, reducedFar, extraPlanes);
 
             osg::ref_ptr<VDSMCameraCullCallback> vdsmCallback = new VDSMCameraCullCallback(this, local_polytope);
@@ -1525,13 +1757,14 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
             {
                 assignValidRegionSettings(cv, camera, sm_i, vddUniforms);
 
-                if (settings->getMultipleShadowMapHint() == ShadowSettings::CASCADED)
-                    adjustPerspectiveShadowMapCameraSettings(vdsmCallback->getRenderStage(), frustum, pl, camera.get(), cascaseNear, cascadeFar);
-                else
-                    adjustPerspectiveShadowMapCameraSettings(vdsmCallback->getRenderStage(), frustum, pl, camera.get(), reducedNear, reducedFar);
-                if (vdsmCallback->getProjectionMatrix())
+                if (!stableDirectional)
                 {
-                    vdsmCallback->getProjectionMatrix()->set(camera->getProjectionMatrix());
+                    if (settings->getMultipleShadowMapHint() == ShadowSettings::CASCADED)
+                        adjustPerspectiveShadowMapCameraSettings(vdsmCallback->getRenderStage(), frustum, pl, camera.get(), cascaseNear, cascadeFar);
+                    else
+                        adjustPerspectiveShadowMapCameraSettings(vdsmCallback->getRenderStage(), frustum, pl, camera.get(), reducedNear, reducedFar);
+                    if (vdsmCallback->getProjectionMatrix())
+                        vdsmCallback->getProjectionMatrix()->set(camera->getProjectionMatrix());
                 }
             }
  
@@ -1667,6 +1900,13 @@ void MWShadowTechnique::createShaders()
 
     osg::ref_ptr<osg::Uniform> maxDistance = new osg::Uniform("maximumShadowMapDistance", (float)settings->getMaximumShadowMapDistance());
     osg::ref_ptr<osg::Uniform> fadeStart = new osg::Uniform("shadowFadeStart", (float)_shadowFadeStart);
+    const auto shadowMapSize = getShadowMapSize(*settings, false);
+    osg::ref_ptr<osg::Uniform> shadowMapTexelSize = new osg::Uniform(
+        "shadowMapTexelSize", osg::Vec2f(1.f / shadowMapSize.x(), 1.f / shadowMapSize.y()));
+    const auto firstMapSize = getShadowMapSize(*settings, mPlayerShadowFocus);
+    osg::ref_ptr<osg::Uniform> firstShadowMapTexelSize = new osg::Uniform(
+        "firstShadowMapTexelSize", osg::Vec2f(1.f / firstMapSize.x(), 1.f / firstMapSize.y()));
+    osg::ref_ptr<osg::Uniform> playerShadowFocus = new osg::Uniform("playerShadowFocus", mPlayerShadowFocus);
 
     for (auto& perFrameUniformList : _uniforms)
     {
@@ -1675,6 +1915,9 @@ void MWShadowTechnique::createShaders()
         perFrameUniformList.emplace_back(baseTextureUnit.get());
         perFrameUniformList.push_back(maxDistance);
         perFrameUniformList.push_back(fadeStart);
+        perFrameUniformList.push_back(shadowMapTexelSize);
+        perFrameUniformList.push_back(firstShadowMapTexelSize);
+        perFrameUniformList.push_back(playerShadowFocus);
     }
 
     for(unsigned int sm_i=0; sm_i<settings->getNumShadowMapsPerLight(); ++sm_i)

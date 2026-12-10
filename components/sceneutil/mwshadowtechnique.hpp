@@ -38,6 +38,8 @@
 
 namespace SceneUtil {
 
+    class PositionAttitudeTransform;
+
     /** ViewDependentShadowMap provides an base implementation of view dependent shadow mapping techniques.*/
     class MWShadowTechnique : public osgShadow::ShadowTechnique
     {
@@ -89,6 +91,12 @@ namespace SceneUtil {
         virtual void disableFrontFaceCulling();
 
         virtual void setupCastingShader(Shader::ShaderManager &shaderManager);
+        void setPlayerShadowFocus(bool enabled) { mPlayerShadowFocus = enabled; }
+        void setPlayerShadowAnchor(PositionAttitudeTransform* anchor);
+        void setRegionalShadowBounds(const std::array<osg::BoundingBoxd, 2>& bounds) { mRegionalShadowBounds = bounds; }
+
+        osg::ref_ptr<osg::StateSet> createPointLightCasterStateSet() const;
+        osg::ref_ptr<osg::StateSet> getOrCreateShadowsBinStateSet();
 
         class ComputeLightSpaceBounds : public osg::NodeVisitor, public osg::CullStack
         {
@@ -188,7 +196,7 @@ namespace SceneUtil {
 
         struct ShadowData : public osg::Referenced
         {
-            ShadowData(ViewDependentData* vdd);
+            ShadowData(ViewDependentData* vdd, bool focused = false);
 
             virtual void releaseGLObjects(osg::State* = 0) const;
 
@@ -198,6 +206,7 @@ namespace SceneUtil {
             unsigned int                        _sm_i;
             osg::ref_ptr<osg::Texture2D>        _texture;
             osg::ref_ptr<osg::Camera>           _camera;
+            osg::Vec2d                          _stableTexelSize;
         };
 
         typedef std::list< osg::ref_ptr<ShadowData> > ShadowDataList;
@@ -271,7 +280,6 @@ namespace SceneUtil {
 
         void setWorldMask(unsigned int worldMask) { _worldMask = worldMask; }
 
-        osg::ref_ptr<osg::StateSet> getOrCreateShadowsBinStateSet();
 
     protected:
         virtual ~MWShadowTechnique();
@@ -308,6 +316,9 @@ namespace SceneUtil {
         float                                   _shadowFadeStart = 0.0f;
 
         unsigned int                            _worldMask = ~0u;
+        bool mPlayerShadowFocus = false;
+        osg::observer_ptr<PositionAttitudeTransform> mPlayerShadowAnchor;
+        std::array<osg::BoundingBoxd, 2> mRegionalShadowBounds;
 
         class DebugHUD final : public osg::Referenced
         {

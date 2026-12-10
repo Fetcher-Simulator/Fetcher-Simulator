@@ -1,6 +1,12 @@
 #ifndef COMPONENTS_SCENEUTIL_SHADOW_H
 #define COMPONENTS_SCENEUTIL_SHADOW_H
 
+#include <array>
+#include <string>
+#include <string_view>
+
+#include <osg/BoundingBox>
+
 #include <components/shader/shadermanager.hpp>
 
 namespace osg
@@ -38,12 +44,15 @@ namespace SceneUtil
         void setupShadowSettings(const Settings::ShadowsCategory& settings, Shader::ShaderManager& shaderManager);
 
         void disableShadowsForStateSet(osg::StateSet& stateset) const;
+        MWShadowTechnique& getShadowTechnique() { return *mShadowTechnique; }
 
         Shader::ShaderManager::DefineMap getShadowDefines(const Settings::ShadowsCategory& settings) const;
 
         void enableIndoorMode(const Settings::ShadowsCategory& settings);
 
         void enableOutdoorMode();
+
+        void setPlayerCell(std::string_view name);
 
     protected:
         static ShadowManager* sInstance;
@@ -53,6 +62,12 @@ namespace SceneUtil
         osg::ref_ptr<osgShadow::ShadowedScene> mShadowedScene;
         osg::ref_ptr<osgShadow::ShadowSettings> mShadowSettings;
         osg::ref_ptr<MWShadowTechnique> mShadowTechnique;
+
+        std::string mRegionalShadowCell;
+        std::array<osg::BoundingBoxd, 2> mRegionalShadowBounds;
+        std::string mRegionalPolygonOffsetCell;
+        std::array<float, 2> mRegionalPolygonOffset{};
+        std::array<float, 2> mDefaultPolygonOffset{};
 
         unsigned int mOutdoorShadowCastingMask;
         unsigned int mIndoorShadowCastingMask;
