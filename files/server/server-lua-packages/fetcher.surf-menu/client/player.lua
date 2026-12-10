@@ -2,6 +2,7 @@ local mp = require('openmw.mp')
 local ui = require('openmw.ui')
 local util = require('openmw.util')
 local async = require('openmw.async')
+local ambient = require('openmw.ambient')
 local input = require('openmw.input')
 local vfs = require('openmw.vfs')
 local I = require('openmw.interfaces')
@@ -55,6 +56,7 @@ local function card(map, index)
     border.content[#border.content + 1] = caption
     border.events = {mouseClick = callback(function()
         if not root or not mp.isConnected() then return end
+        ambient.playSound('menu click', {scale = false})
         mp.sendToServer('SurfMenu_Travel', {map = map.id})
         close()
     end)}
@@ -80,7 +82,10 @@ local function open(data)
     label.size = v(CLOSE_WIDTH - 8, CLOSE_HEIGHT - 8)
     label.autoSize = false
     label.textAlignV = ui.ALIGNMENT.Center
-    button.events = {mouseClick = callback(close)}
+    button.events = {mouseClick = callback(function()
+        ambient.playSound('menu click', {scale = false})
+        close()
+    end)}
     contents[#contents + 1] = button
 
     local screen = viewport()
