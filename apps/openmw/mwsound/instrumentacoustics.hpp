@@ -4,6 +4,11 @@
 #include <cmath>
 namespace MWSound
 {
+    inline float spatialRangeGain(float distance, float fadeStart, float maxDistance)
+    {
+        return std::clamp((maxDistance - distance) / (maxDistance - fadeStart), 0.f, 1.f);
+    }
+
     // Local listener preferences and bounded geometry estimates, never score data.
     struct InstrumentListening
     {
@@ -20,7 +25,7 @@ namespace MWSound
                 && enclosure <= 1 && std::isfinite(absorption) && absorption >= .05f && absorption <= .95f
                 && std::isfinite(scattering) && scattering >= 0 && scattering <= 1;
         }
-        static float rangeGain(float distance) { return std::clamp((3000.f - distance) / 600.f, 0.f, 1.f); }
+        static float rangeGain(float distance) { return spatialRangeGain(distance, 2400.f, 3000.f); }
         bool centers(bool eligible) const { return eligible && (balanced || headphones); }
         float monitorGain(float worldGain, bool eligible) const
         {

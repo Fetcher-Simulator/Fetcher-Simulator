@@ -66,10 +66,12 @@ namespace MWSound
         NoPlayerLocal = 1 << 3, /* (3D only) Don't play the sound local to the listener even if the
                                  * player is making it. */
         NoScaling = 1 << 4, /* Don't scale audio with simulation time */
+        SmoothRange = 1 << 11, /* (3D only) Taper to silence at the sound record's maximum distance. */
         NoEnvNoScaling = NoEnv | NoScaling,
         LoopNoEnv = Loop | NoEnv,
         LoopNoEnvNoScaling = Loop | NoEnv | NoScaling,
-        LoopRemoveAtDistance = Loop | RemoveAtDistance
+        LoopRemoveAtDistance = Loop | RemoveAtDistance,
+        LoopSmoothRange = Loop | SmoothRange
     };
 
     // Used for creating a type mask for SoundManager::pauseSounds and resumeSounds
@@ -200,14 +202,16 @@ namespace MWBase
         ///< @param offset Number of seconds into the sound to start playback.
 
         virtual Sound* playSound3D(const MWWorld::ConstPtr& reference, const ESM::RefId& soundId, float volume,
-            float pitch, Type type = Type::Sfx, PlayMode mode = PlayMode::Normal, float offset = 0)
+            float pitch, Type type = Type::Sfx, PlayMode mode = PlayMode::Normal, float offset = 0,
+            float maxDistance = 0)
             = 0;
         ///< Play a 3D sound attached to an MWWorld::Ptr. Will be updated automatically with the Ptr's position, unless
         ///< Play_NoTrack is specified.
         ///< @param offset Number of seconds into the sound to start playback.
 
         virtual Sound* playSound3D(const MWWorld::ConstPtr& reference, VFS::Path::NormalizedView fileName, float volume,
-            float pitch, Type type = Type::Sfx, PlayMode mode = PlayMode::Normal, float offset = 0)
+            float pitch, Type type = Type::Sfx, PlayMode mode = PlayMode::Normal, float offset = 0,
+            float maxDistance = 0)
             = 0;
         ///< Play a 3D sound attached to an MWWorld::Ptr. Will be updated automatically with the Ptr's position, unless
         ///< Play_NoTrack is specified.

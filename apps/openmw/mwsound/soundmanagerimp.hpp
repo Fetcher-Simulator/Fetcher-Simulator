@@ -147,7 +147,7 @@ namespace MWSound
         Sound* playSound(SoundBuffer* sfx, float volume, float pitch, Type type = Type::Sfx,
             PlayMode mode = PlayMode::Normal, float offset = 0);
         Sound* playSound3D(const MWWorld::ConstPtr& ptr, SoundBuffer* sfx, float volume, float pitch, Type type,
-            PlayMode mode, float offset);
+            PlayMode mode, float offset, float maxDistance);
 
         void updateSounds(float duration);
         void updateRegionSound(float duration);
@@ -260,13 +260,14 @@ namespace MWSound
         ///< @param offset Number of seconds into the sound to start playback.
 
         Sound* playSound3D(const MWWorld::ConstPtr& reference, const ESM::RefId& soundId, float volume, float pitch,
-            Type type = Type::Sfx, PlayMode mode = PlayMode::Normal, float offset = 0) override;
+            Type type = Type::Sfx, PlayMode mode = PlayMode::Normal, float offset = 0, float maxDistance = 0) override;
         ///< Play a 3D sound attached to an MWWorld::Ptr. Will be updated automatically with the Ptr's position, unless
         ///< Play_NoTrack is specified.
         ///< @param offset Number of seconds into the sound to start playback.
 
         Sound* playSound3D(const MWWorld::ConstPtr& reference, VFS::Path::NormalizedView fileName, float volume,
-            float pitch, Type type = Type::Sfx, PlayMode mode = PlayMode::Normal, float offset = 0) override;
+            float pitch, Type type = Type::Sfx, PlayMode mode = PlayMode::Normal, float offset = 0,
+            float maxDistance = 0) override;
         ///< Play a 3D sound attached to an MWWorld::Ptr. Will be updated automatically with the Ptr's position, unless
         ///< Play_NoTrack is specified.
         ///< @param offset Number of seconds into the sound to start playback.

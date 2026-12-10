@@ -849,6 +849,8 @@
 --   * `volume` - a floating point number >= 0, to set a sound volume (default: 1);
 --   * `pitch` - a floating point number >= 0, to set a sound pitch (default: 1);
 --   * `loop` - a boolean, to set if sound should be repeated when it ends (default: false);
+--   * `smoothRange` - with `loop`, use the sound record's range and taper to silence at its edge (default: false);
+--   * `maxDistance` - with `loop` and `smoothRange`, override the maximum distance in game units (default: 0, use the sound record);
 -- @usage local params = {
 --    timeOffset=0.1,
 --    volume=0.3,
@@ -870,6 +872,8 @@
 --   * `volume` - a floating point number >= 0, to set a sound volume (default: 1);
 --   * `pitch` - a floating point number >= 0, to set a sound pitch (default: 1);
 --   * `loop` - a boolean, to set if sound should be repeated when it ends (default: false);
+--   * `smoothRange` - with `loop`, use the default 3D sound range and taper to silence at its edge (default: false);
+--   * `maxDistance` - with `loop` and `smoothRange`, override the maximum distance in game units (default: 0, use the default range);
 -- @usage local params = {
 --    timeOffset=0.1,
 --    volume=0.3,

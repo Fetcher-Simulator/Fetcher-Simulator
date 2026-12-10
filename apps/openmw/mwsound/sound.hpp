@@ -39,7 +39,8 @@ namespace MWSound
         float mMinDistance = 1.0f;
         float mMaxDistance = 1000.0f;
         bool mInstrument = false, mBalancedMonitor = false;
-        float mInstrumentRolloff = .45f, mInstrumentObstruction = 0, mInstrumentRange = 1;
+        float mInstrumentRolloff = .45f, mInstrumentObstruction = 0;
+        float mRangeGain = 1.f;
         int mFlags = 0;
         float mFadeVolume = 1.0f;
         float mFadeTarget = 0.0f;
@@ -66,13 +67,14 @@ namespace MWSound
         void setVolume(float volume) { mParams.mVolume = volume; }
         void setBaseVolume(float volume) { mParams.mBaseVolume = volume; }
         void setPitch(float pitch) { mParams.mPitch = pitch; }
+        void setRangeGain(float gain) { mParams.mRangeGain = gain; }
         void setInstrumentListening(bool balanced, float reference, float rolloff, float obstruction, float range)
         {
             mParams.mBalancedMonitor = balanced;
             mParams.mMinDistance = reference;
             mParams.mInstrumentRolloff = rolloff;
             mParams.mInstrumentObstruction = obstruction;
-            mParams.mInstrumentRange = range;
+            setRangeGain(range);
         }
         bool getInstrument() const { return mParams.mInstrument; }
         bool getBalancedMonitor() const { return mParams.mBalancedMonitor; }
@@ -173,7 +175,7 @@ namespace MWSound
         const osg::Vec3f& getVelocity() const { return mParams.mVel; }
         float getRealVolume() const
         {
-            return mParams.mVolume * mParams.mBaseVolume * mParams.mFadeVolume * mParams.mInstrumentRange;
+            return mParams.mVolume * mParams.mBaseVolume * mParams.mFadeVolume * mParams.mRangeGain;
         }
         float getPitch() const { return mParams.mPitch; }
         float getMinDistance() const { return mParams.mMinDistance; }
@@ -183,6 +185,7 @@ namespace MWSound
         bool getUseEnv() const { return !(mParams.mFlags & MWSound::PlayMode::NoEnv); }
         bool getIsLooping() const { return mParams.mFlags & MWSound::PlayMode::Loop; }
         bool getDistanceCull() const { return mParams.mFlags & MWSound::PlayMode::RemoveAtDistance; }
+        bool getSmoothRange() const { return mParams.mFlags & MWSound::PlayMode::SmoothRange; }
         bool getIs3D() const { return mParams.mFlags & Play_3D; }
         bool getInFade() const { return mParams.mFlags & Play_InFade; }
 

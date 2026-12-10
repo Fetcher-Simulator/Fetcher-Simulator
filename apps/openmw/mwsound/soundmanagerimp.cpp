@@ -68,8 +68,17 @@ namespace MWSound
             return settings;
         }
 
+        float ambientRangeGain(float squaredDist, float maxDist)
+        {
+            const float gain = spatialRangeGain(std::sqrt(squaredDist), maxDist * .5f, maxDist);
+            return gain * gain * (3.f - 2.f * gain);
+        }
+
         float initialFadeVolume(float squaredDist, SoundBuffer* sfx, Type type, PlayMode mode)
         {
+            if (mode & PlayMode::SmoothRange)
+                return 1.f;
+
             // If a sound is farther away than its maximum distance, start playing it with a zero fade volume.
             // It can still become audible once the player moves closer.
             const float maxDist = sfx->getMaxDist();
@@ -306,7 +315,7 @@ namespace MWSound
         params.mMaxDistance = 3000;
         params.mInstrument = !local;
         if (params.mInstrument)
-            params.mInstrumentRange = mInstrumentListening.monitorGain(1.f, synth->monitorEligible());
+            params.mRangeGain = mInstrumentListening.monitorGain(1.f, synth->monitorEligible());
         params.mFlags = (local ? PlayMode::NoEnvNoScaling : PlayMode::NoScaling) | Type::Instrument | (local ? Play_2D : Play_3D);
         stream->init(params);
         if (!(local ? mOutput->streamSound(std::make_shared<SynthDecoder>(synth), stream.get(), false)
@@ -600,7 +609,7 @@ namespace MWSound
     }
 
     Sound* SoundManager::playSound3D(const MWWorld::ConstPtr& ptr, SoundBuffer* sfx, float volume, float pitch,
-        Type type, PlayMode mode, float offset)
+        Type type, PlayMode mode, float offset, float maxDistance)
     {
         if (!mOutput->isInitialized())
             return nullptr;
@@ -636,6 +645,12 @@ namespace MWSound
                 params.mPitch = pitch;
                 params.mMinDistance = sfx->getMinDist();
                 params.mMaxDistance = sfx->getMaxDist();
+                if (mode & PlayMode::SmoothRange)
+                {
+                    if (maxDistance > 0.f)
+                        params.mMaxDistance = std::max(params.mMinDistance, maxDistance);
+                    params.mRangeGain = ambientRangeGain(squaredDist, params.mMaxDistance);
+                }
                 params.mFlags = mode | type | Play_3D;
                 return params;
             }());
@@ -664,11 +679,11 @@ namespace MWSound
         if (!sfx)
             return nullptr;
 
-        return playSound3D(ptr, sfx, volume, pitch, type, mode, offset);
+        return playSound3D(ptr, sfx, volume, pitch, type, mode, offset, maxDistance);
     }
 
     Sound* SoundManager::playSound3D(const MWWorld::ConstPtr& ptr, VFS::Path::NormalizedView fileName, float volume,
-        float pitch, Type type, PlayMode mode, float offset)
+        float pitch, Type type, PlayMode mode, float offset, float maxDistance)
     {
         if (remove3DSoundAtDistance(mode, ptr))
             return nullptr;
@@ -681,7 +696,7 @@ namespace MWSound
         if (!sfx)
             return nullptr;
 
-        return playSound3D(ptr, sfx, volume, pitch, type, mode, offset);
+        return playSound3D(ptr, sfx, volume, pitch, type, mode, offset, maxDistance);
     }
 
     Sound* SoundManager::playSound3D(const osg::Vec3f& initialPos, const ESM::RefId& soundId, float volume, float pitch,
@@ -707,6 +722,8 @@ namespace MWSound
             params.mPitch = pitch;
             params.mMinDistance = sfx->getMinDist();
             params.mMaxDistance = sfx->getMaxDist();
+            if (mode & PlayMode::SmoothRange)
+                params.mRangeGain = ambientRangeGain(squaredDist, params.mMaxDistance);
             params.mFlags = mode | type | Play_3D;
             return params;
         }());
@@ -999,6 +1016,12 @@ namespace MWSound
 
         const osg::Vec3f pos = sound->getPosition();
         const float squaredDist = (mListenerPos - pos).length2();
+
+        if (sound->getSmoothRange())
+        {
+            sound->setRangeGain(ambientRangeGain(squaredDist, maxDist));
+            return;
+        }
 
         if (squaredDist > squaredMaxDist)
         {

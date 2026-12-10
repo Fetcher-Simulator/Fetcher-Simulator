@@ -1,6 +1,8 @@
 #include "soundbindings.hpp"
 #include "recordstore.hpp"
 
+#include <cmath>
+
 #include "types/usertypeutil.hpp"
 
 #include "../mwbase/environment.hpp"
@@ -23,9 +25,11 @@ namespace
     {
         bool mScale = true;
         bool mLoop = false;
+        bool mSmoothRange = false;
         float mVolume = 1.f;
         float mPitch = 1.f;
         float mTimeOffset = 0.f;
+        float mMaxDistance = 0.f;
     };
 
     struct StreamMusicArgs
@@ -61,10 +65,17 @@ namespace
         if (options.has_value())
         {
             args.mLoop = options->get_or("loop", false);
+            args.mSmoothRange = options->get_or("smoothRange", false);
             args.mVolume = options->get_or("volume", 1.f);
             args.mPitch = options->get_or("pitch", 1.f);
             args.mTimeOffset = options->get_or("timeOffset", 0.f);
             args.mScale = options->get_or("scale", true);
+            if (args.mLoop && args.mSmoothRange)
+            {
+                args.mMaxDistance = options->get_or("maxDistance", 0.f);
+                if (!std::isfinite(args.mMaxDistance) || args.mMaxDistance < 0.f)
+                    throw std::invalid_argument("Sound maxDistance must be finite and nonnegative");
+            }
         }
         return args;
     }
@@ -74,7 +85,7 @@ namespace
         if (is3D)
         {
             if (args.mLoop)
-                return MWSound::PlayMode::LoopRemoveAtDistance;
+                return args.mSmoothRange ? MWSound::PlayMode::LoopSmoothRange : MWSound::PlayMode::LoopRemoveAtDistance;
             return MWSound::PlayMode::Normal;
         }
 
@@ -224,7 +235,8 @@ namespace MWLua
                   MWWorld::Ptr ptr = getMutablePtrOrThrow(ObjectVariant(object));
 
                   MWBase::Environment::get().getSoundManager()->playSound3D(
-                      ptr, sound, args.mVolume, args.mPitch, MWSound::Type::Sfx, playMode, args.mTimeOffset);
+                      ptr, sound, args.mVolume, args.mPitch, MWSound::Type::Sfx, playMode, args.mTimeOffset,
+                      args.mMaxDistance);
               };
         api["playSoundFile3d"]
             = [](std::string_view fileName, const sol::object& object, const sol::optional<sol::table>& options) {
@@ -233,7 +245,7 @@ namespace MWLua
                   MWWorld::Ptr ptr = getMutablePtrOrThrow(ObjectVariant(object));
 
                   MWBase::Environment::get().getSoundManager()->playSound3D(ptr, VFS::Path::Normalized(fileName),
-                      args.mVolume, args.mPitch, MWSound::Type::Sfx, playMode, args.mTimeOffset);
+                      args.mVolume, args.mPitch, MWSound::Type::Sfx, playMode, args.mTimeOffset, args.mMaxDistance);
               };
 
         api["stopSound3d"] = [](std::string_view soundId, const sol::object& object) {
