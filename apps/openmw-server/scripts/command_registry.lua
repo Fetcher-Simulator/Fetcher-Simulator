@@ -168,8 +168,15 @@ local COMMANDS = {
     {
         id = "surf",
         category = "Surf",
-        usage = "/surf [setting value|on|off|clear]",
-        summary = "Inspect or edit your surf settings.",
+        usage = "/surf",
+        summary = "Choose a surf map and travel to its starting platform.",
+    },
+    {
+        id = "surfsettings",
+        category = "Surf",
+        usage = "/surfsettings [help|setting value|on|off|clear]",
+        summary = "Inspect or tune player and cell surf movement settings.",
+        adminOnly = true,
     },
     {
         id = "vehicle",

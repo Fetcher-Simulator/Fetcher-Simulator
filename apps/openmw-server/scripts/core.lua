@@ -1842,7 +1842,6 @@ local function handleChat(player, data)
         local surfHandled = callOptional("surfCommands", "handleChat", player, data, {
             commandPrefix = COMMAND_PREFIX,
             findPlayerByName = findPlayerByName,
-            isAdmin = isAdmin,
             requireAdmin = requireAdmin,
             normalizeCellId = normalizeCellId,
         })
@@ -1999,6 +1998,12 @@ return {
 
         SurfTimerTrigger = function(data)
             customScripts.surfTimer.handleTrigger(data)
+        end,
+
+        SurfMenu_Travel = function(data)
+            if not customScripts.commandAllowlist or customScripts.commandAllowlist.surf then
+                callOptional("surfCommands", "handleTravel", data)
+            end
         end,
 
         Activate = function(data)

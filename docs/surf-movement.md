@@ -19,9 +19,10 @@ mp.setCellPhysics("my_surf_cell", {
 })
 ```
 
-Reference values must be finite numbers between 0 and 100. `/surf` displays the
-effective profile. Administrators can tune a cell with, for example,
-`/surf cell surf_kitsune_mw referenceAcrobatics 75`. Personal `/surf` mutations are
+`/surf` opens a course picker that travels to a configured starting platform.
+Administrators use `/surfsettings` to inspect the effective movement profile or
+tune a cell, for example `/surfsettings cell surf_kitsune_mw referenceAcrobatics 75`.
+Reference values must be finite numbers between 0 and 100. Personal overrides are
 rejected in normalized cells. The native resolver also ignores earlier personal
 physics overrides there, so entering with an already configured override cannot
 change the shared map settings. Outside normalized cells, existing override

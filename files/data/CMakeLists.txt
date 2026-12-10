@@ -50,6 +50,10 @@ set(BUILTIN_DATA_FILES
     textures/omw_xbox_button_rb.dds
     textures/omw_xbox_button_rt.dds
     textures/omw/water_nm.png
+    textures/fetcher/surf_menu/giza.dds
+    textures/fetcher/surf_menu/kitsune.dds
+    textures/fetcher/surf_menu/mesa.dds
+    textures/fetcher/surf_menu/utopia.dds
 
     fonts/DejaVuFontLicense.txt
     fonts/DejaVuLGCSansMono.ttf

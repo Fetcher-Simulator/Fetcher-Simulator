@@ -1,6 +1,25 @@
 local mp = require("mp")
+local Config = require("config")
 
 local M = {}
+
+local MAPS = {
+    {id = "giza", label = "Surf Giza", cell = "surf_giza"},
+    {id = "kitsune", label = "Surf Kitsune", cell = "surf_kitsune_mw"},
+    {id = "mesa", label = "Surf Mesa", cell = "surf_mesa_mw"},
+    {id = "utopia", label = "Surf Utopia", cell = "surf_utopia_mw"},
+}
+local destinations, choices = {}, {}
+local menuPlayers = {}
+for _, map in ipairs(MAPS) do
+    for _, mark in ipairs(Config.DEFAULT_PLAYER_MARKS or {}) do
+        if mark.cell == map.cell and mark.position then
+            destinations[map.id] = mark
+            choices[#choices + 1] = {id = map.id, label = map.label}
+            break
+        end
+    end
+end
 
 local DEFAULTS = {
     enabled = false,
@@ -157,18 +176,38 @@ local function currentCellId(player, env)
     return env.normalizeCellId(player.cell)
 end
 
-local function canMutatePlayer(requestingPlayer, targetPlayer, env)
-    return targetPlayer.guid == requestingPlayer.guid or env.isAdmin(requestingPlayer)
+local function canTravel(player)
+    return player and player.charGenComplete and (player.characterId or 0) > 0 and player.health > 0
 end
 
-local function sendHelp(player, prefix, isAdmin)
-    player:sendMessage(prefix .. "surf -> show your effective surf values")
-    player:sendMessage(prefix .. "surf [on|off|clear|<setting> <value>]")
-    player:sendMessage(prefix .. "surf cell [cellId] [on|off|clear|<setting> <value>]")
-    player:sendMessage(prefix .. "surf player <name> [on|off|clear|<setting> <value>]")
-    if not isAdmin then
-        player:sendMessage("Only admins can modify cells or other players.")
+local function openMenu(player)
+    if not canTravel(player) then
+        player:sendMessage("Surf travel is available once your character is ready and alive.")
+    elseif #choices == 0 then
+        player:sendMessage("No surf maps are configured on this server.")
+    else
+        menuPlayers[player.guid] = player.characterId
+        mp.send(player.guid, "SurfMenu_Message", {maps = choices})
     end
+    return false
+end
+
+function M.handleTravel(data)
+    if type(data) ~= "table" or type(data.pid) ~= "number" or type(data.map) ~= "string" then return end
+    local player = mp.getPlayer(data.pid)
+    local destination = destinations[data.map]
+    if not destination or not canTravel(player) or menuPlayers[player.guid] ~= player.characterId then return end
+    menuPlayers[player.guid] = nil
+    if not mp.teleportPlayer(player.guid, destination.cell, destination.position) then
+        player:sendMessage("Travel failed. Open the surf menu to try again.")
+    end
+end
+
+local function sendHelp(player, base)
+    player:sendMessage(base .. " -> show your effective surf values")
+    player:sendMessage(base .. " [on|off|clear|<setting> <value>]")
+    player:sendMessage(base .. " cell [cellId] [on|off|clear|<setting> <value>]")
+    player:sendMessage(base .. " player <name> [on|off|clear|<setting> <value>]")
 end
 
 local function handleCellCommand(player, args, env)
@@ -193,10 +232,6 @@ local function handleCellCommand(player, args, env)
     local action = trim(args[actionIndex])
     if not action or action == "" then
         dumpSettings(player, "Cell " .. cellId .. ":", mp.getCellPhysics(cellId))
-        return false
-    end
-
-    if not env.requireAdmin(player) then
         return false
     end
 
@@ -243,15 +278,6 @@ local function handlePlayerAction(player, target, args, actionIndex, env)
         return false
     end
 
-    if not canMutatePlayer(player, target, env) then
-        if target.guid == player.guid then
-            player:sendMessage("Permission denied.")
-        else
-            env.requireAdmin(player)
-        end
-        return false
-    end
-
     local toggle = parseBoolean(action)
     if toggle ~= nil then
         mp.setPlayerPhysics(target.guid, { enabled = toggle })
@@ -285,7 +311,8 @@ end
 local function handlePlayerCommand(player, args, env)
     local targetName = trim(args[2])
     if not targetName or targetName == "" then
-        player:sendMessage("Usage: " .. (env.commandPrefix or "/") .. "surf player <name> [on|off|clear|<setting> <value>]")
+        player:sendMessage("Usage: " .. (env.commandPrefix or "/")
+            .. "surfsettings player <name> [on|off|clear|<setting> <value>]")
         return false
     end
 
@@ -300,14 +327,19 @@ end
 
 function M.handleChat(player, data, env)
     local commandPrefix = env.commandPrefix or "/"
-    local base = commandPrefix .. "surf"
     local msg = trim(data.message or "")
-    if msg ~= base and msg:sub(1, #base + 1) ~= base .. " " then
-        return nil
+    local command, rest = msg:match("^(%S+)%s*(.*)$")
+    local menu = commandPrefix .. "surf"
+    if command == menu then
+        if rest == "" then return openMenu(player) end
+        player:sendMessage("Usage: " .. menu)
+        return false
     end
+    local base = commandPrefix .. "surfsettings"
+    if command ~= base then return nil end
+    if not env.requireAdmin(player) then return false end
 
-    local rest = trim(msg:sub(#base + 1))
-    if not rest or rest == "" then
+    if rest == "" then
         dumpSettings(player, "Player " .. player.name .. ":", mp.getPlayerPhysics(player.guid))
         return false
     end
@@ -319,7 +351,7 @@ function M.handleChat(player, data, env)
 
     local scope = lower(args[1])
     if scope == "help" then
-        sendHelp(player, commandPrefix, env.isAdmin(player))
+        sendHelp(player, base)
         return false
     end
     if scope == "cell" then
@@ -337,6 +369,7 @@ end
 
 function M.onPlayerDisconnect(data)
     if data and data.guid then
+        menuPlayers[data.guid] = nil
         mp.clearPlayerPhysics(data.guid)
     end
 end
