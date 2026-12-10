@@ -1,6 +1,7 @@
 #ifndef GAME_SOUND_SOUNDMANAGER_H
 #define GAME_SOUND_SOUNDMANAGER_H
 
+#include <chrono>
 #include <map>
 #include <memory>
 #include <string>
@@ -70,6 +71,7 @@ namespace MWSound
         {
             const MWWorld::CellStore* mCell = nullptr;
             SoundBufferRefPairList mList;
+            std::chrono::steady_clock::time_point mLastSurfFootstep{};
         };
 
         typedef std::map<const MWWorld::LiveCellRefBase*, ActiveSound> SoundMap;
@@ -110,6 +112,7 @@ namespace MWSound
         osg::Vec3f mListenerDir;
         osg::Vec3f mListenerUp;
         osg::Vec3f mListenerVel;
+        osg::Vec3f mOutputListenerVel;
 
         int mPausedSoundTypes[BlockerType::MaxCount] = {};
 

@@ -1470,8 +1470,12 @@ namespace MWMechanics
                 if (soundgen == "left" || soundgen == "right")
                 {
                     if (!sndMgr->getSoundPlaying(mPtr, wolfRun))
-                        sndMgr->playSound3D(
-                            mPtr, sound, volume, pitch, MWSound::Type::Foot, MWSound::PlayMode::NoPlayerLocal);
+                    {
+                        const auto mode = MWPhysics::getPlayerSurfPhysicsSettings(mPtr).hasNormalizedMovement()
+                            ? MWSound::PlayMode::SurfFootstep
+                            : MWSound::PlayMode::NoPlayerLocal;
+                        sndMgr->playSound3D(mPtr, sound, volume, pitch, MWSound::Type::Foot, mode);
+                    }
                 }
                 else
                 {

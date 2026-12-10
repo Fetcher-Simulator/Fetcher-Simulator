@@ -67,6 +67,7 @@ namespace MWSound
                                  * player is making it. */
         NoScaling = 1 << 4, /* Don't scale audio with simulation time */
         SmoothRange = 1 << 11, /* (3D only) Taper to silence at the sound record's maximum distance. */
+        SurfFootstep = 1 << 12, /* Spatial step contact on a normalized surf map. */
         NoEnvNoScaling = NoEnv | NoScaling,
         LoopNoEnv = Loop | NoEnv,
         LoopNoEnvNoScaling = Loop | NoEnv | NoScaling,

@@ -614,15 +614,27 @@ namespace MWSound
         if (!mOutput->isInitialized())
             return nullptr;
 
-        // Only one copy of given sound can be played at time on ptr, so stop previous copy
-        stopSound(sfx, ptr);
+        auto it = mActiveSounds.find(ptr.mRef);
+        const bool surfFootstep = mode & PlayMode::SurfFootstep;
+        const auto now = surfFootstep ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+        if (surfFootstep)
+        {
+            // Animation transitions can bunch multiple contact events together. Keep one attack
+            // and let the previous step's tail finish instead of stopping at an arbitrary sample.
+            constexpr auto minimumStepInterval = std::chrono::milliseconds(70);
+            if (it != mActiveSounds.end() && now < it->second.mLastSurfFootstep + minimumStepInterval)
+                return nullptr;
+        }
+        else
+            stopSound(sfx, ptr);
 
         const osg::Vec3f objpos(ptr.getRefData().getPosition().asVec3());
         const float squaredDist = (mListenerPos - objpos).length2();
+        const bool isPlayer = ptr == MWMechanics::getPlayer();
 
         bool played;
         SoundPtr sound = getSoundRef();
-        if (!(mode & PlayMode::NoPlayerLocal) && ptr == MWMechanics::getPlayer())
+        if (!surfFootstep && !(mode & PlayMode::NoPlayerLocal) && isPlayer)
         {
             sound->init([&] {
                 SoundParams params;
@@ -639,6 +651,8 @@ namespace MWSound
             sound->init([&] {
                 SoundParams params;
                 params.mPos = objpos;
+                if (isPlayer && type == Type::Foot)
+                    params.mVel = mOutputListenerVel;
                 params.mVolume = volume * sfx->getVolume();
                 params.mBaseVolume = volumeFromType(type);
                 params.mFadeVolume = initialFadeVolume(squaredDist, sfx, type, mode);
@@ -660,16 +674,17 @@ namespace MWSound
             return nullptr;
 
         Sound* result = sound.get();
-        auto it = mActiveSounds.find(ptr.mRef);
         if (it == mActiveSounds.end())
             it = mActiveSounds.emplace(ptr.mRef, ActiveSound{ ptr.mCell, {} }).first;
+        if (surfFootstep)
+            it->second.mLastSurfFootstep = now;
         it->second.mList.emplace_back(std::move(sound), sfx);
         mSoundBuffers.use(*sfx);
         return result;
     }
 
     Sound* SoundManager::playSound3D(const MWWorld::ConstPtr& ptr, const ESM::RefId& soundId, float volume, float pitch,
-        Type type, PlayMode mode, float offset)
+        Type type, PlayMode mode, float offset, float maxDistance)
     {
         if (remove3DSoundAtDistance(mode, ptr))
             return nullptr;
@@ -1067,7 +1082,8 @@ namespace MWSound
         }
 
         mOutput->startUpdate();
-        mOutput->updateListener(mListenerPos, mListenerDir, mListenerUp, mListenerVel, env);
+        mOutputListenerVel = mListenerVel;
+        mOutput->updateListener(mListenerPos, mListenerDir, mListenerUp, mOutputListenerVel, env);
 
         updateMusic(duration);
 
@@ -1087,9 +1103,16 @@ namespace MWSound
                     {
                         sound->setLastPosition(sound->getPosition());
                         sound->setPosition(ptr.getRefData().getPosition().asVec3());
-                        MWBase::World* world = MWBase::Environment::get().getWorld();
-                        sound->setVelocity(
-                            (sound->getPosition() - sound->getLastPosition()) / world->getPhysicsFrameRateDt());
+                        // The local player's footsteps move with the listener. A sampled position jump
+                        // from a teleport or surf reset must not pitch-shift the active step.
+                        if (sound->getPlayType() == Type::Foot && ptr == MWMechanics::getPlayer())
+                            sound->setVelocity(mOutputListenerVel);
+                        else
+                        {
+                            MWBase::World* world = MWBase::Environment::get().getWorld();
+                            sound->setVelocity(
+                                (sound->getPosition() - sound->getLastPosition()) / world->getPhysicsFrameRateDt());
+                        }
                     }
 
                     cull3DSound(sound);
