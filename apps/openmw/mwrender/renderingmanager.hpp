@@ -275,6 +275,7 @@ namespace MWRender
         void getPagedRefnums(const osg::Vec4i& activeGrid, std::vector<ESM::RefNum>& out);
 
         void updateProjectionMatrix();
+        void updateShadowMode(const MWWorld::Cell* cell);
 
         void setScreenRes(int width, int height);
 

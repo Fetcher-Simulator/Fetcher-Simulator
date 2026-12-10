@@ -72,7 +72,8 @@ namespace SceneUtil {
 
         virtual void enableShadows();
 
-        virtual void disableShadows(bool setDummyState = false);
+        virtual void disableShadows();
+        void setUnshadowedState(osg::StateSet* state) { mUnshadowedState = state; }
 
         virtual void enableDebugHUD();
 
@@ -297,13 +298,12 @@ namespace SceneUtil {
         osg::ref_ptr<osg::StateSet>             _shadowCastingStateSet;
         osg::ref_ptr<osg::PolygonOffset>        _polygonOffset;
         osg::ref_ptr<osg::Texture2D>            _fallbackBaseTexture;
-        osg::ref_ptr<osg::Texture2D>            _fallbackShadowMapTexture;
+        osg::ref_ptr<osg::StateSet>              mUnshadowedState;
 
         std::array<Uniforms, 2>                 _uniforms;
         osg::ref_ptr<osg::Program>              _program;
 
         bool                                    _enableShadows;
-        bool                                    mSetDummyStateWhenDisabled;
 
         double                                  _splitPointUniformLogRatio = 0.5;
         double                                  _splitPointDeltaBias = 0.0;

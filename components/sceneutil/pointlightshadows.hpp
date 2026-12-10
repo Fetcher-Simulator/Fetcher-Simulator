@@ -33,12 +33,19 @@ namespace SceneUtil
         static constexpr int FocusedTextureUnit = TextureUnits;
         static constexpr int MaxUpdatesPerFrame = 2;
 
+        enum class Mode
+        {
+            Disabled,
+            ExcludeHeldLights,
+            All,
+        };
+
         PointLightShadows(osg::Group& scene, MWShadowTechnique& shadowTechnique, unsigned int staticCasterMask,
             unsigned int dynamicCasterMask, unsigned int playerCasterMask, unsigned int focusCasterMask,
             int textureUnit, int maxArrayLayers, bool highResolutionFocus, const Settings::ShadowsCategory& settings);
 
         void invalidateStaticGeometry() { mStaticRevision.fetch_add(1, std::memory_order_relaxed); }
-        void setCarriedShadowsEnabled(bool enabled) { mCarriedShadowsEnabled.store(enabled, std::memory_order_relaxed); }
+        void setMode(Mode mode) { mMode.store(mode, std::memory_order_relaxed); }
         static void markCarriedLight(LightSource& light, osg::Group& attachment);
 
         void cull(LightManager& scene, osgUtil::CullVisitor& visitor, osg::StateSet& receiver,
@@ -70,7 +77,7 @@ namespace SceneUtil
         Layer mCarried;
         osg::ref_ptr<osg::Texture2DArray> mFocusedDepth;
         std::atomic<std::uint64_t> mStaticRevision{ 1 };
-        std::atomic<bool> mCarriedShadowsEnabled{ false };
+        std::atomic<Mode> mMode{ Mode::Disabled };
         double mLastFrameTime = -1.0;
         unsigned int mPlayerCasterMask;
         unsigned int mFocusCasterMask;

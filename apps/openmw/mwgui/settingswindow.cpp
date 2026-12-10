@@ -628,6 +628,10 @@ namespace MWGui
         Settings::shaders().mMinimumInteriorBrightness.reset();
         Settings::shaders().mMaxLights.reset();
         Settings::shaders().mClusteredLighting.reset();
+        Settings::shadows().mShadowsInInteriors.reset();
+        Settings::shadows().mShadowsInExteriors.reset();
+        Settings::shadows().mShadowsInQuasiExteriors.reset();
+        Settings::shadows().mHeldLightShadowsOnlyIndoors.reset();
 
         updateMaxLightsComboBox(mMaxLights);
 

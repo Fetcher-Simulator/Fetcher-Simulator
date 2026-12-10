@@ -10,7 +10,6 @@
 #include <components/debug/debuglog.hpp>
 #include <components/misc/strings/algorithm.hpp>
 #include <components/settings/categories/shadows.hpp>
-#include <components/settings/settings.hpp>
 #include <components/stereo/stereomanager.hpp>
 
 #include "mwshadowtechnique.hpp"
@@ -110,8 +109,7 @@ namespace SceneUtil
 
         mDefaultPolygonOffset = { settings.mPolygonOffsetFactor, settings.mPolygonOffsetUnits };
         mRegionalPolygonOffsetCell.clear();
-        const auto regionOffset = Settings::Manager::getOrDefault<std::string>(
-            "regional shadow polygon offset", "Shadows", {});
+        const auto& regionOffset = settings.mRegionalShadowPolygonOffset.get();
         if (!regionOffset.empty())
         {
             std::istringstream input(regionOffset);
@@ -203,11 +201,17 @@ namespace SceneUtil
 
         mShadowSettings = mShadowedScene->getShadowSettings();
         setupShadowSettings(settings, shaderManager);
+        if (mEnableShadows)
+        {
+            osg::ref_ptr<osg::StateSet> unshadowed = new osg::StateSet;
+            disableShadowsForStateSet(*unshadowed);
+            mShadowTechnique->setUnshadowedState(unshadowed);
+        }
 
         mShadowTechnique->setupCastingShader(shaderManager);
         mShadowTechnique->setWorldMask(worldMask);
 
-        enableOutdoorMode();
+        setSceneMode(true, true);
 
         sInstance = this;
     }
@@ -269,18 +273,12 @@ namespace SceneUtil
         return definesWithoutShadows;
     }
 
-    void ShadowManager::enableIndoorMode(const Settings::ShadowsCategory& settings)
+    void ShadowManager::setSceneMode(bool outdoors, bool enabled)
     {
-        if (settings.mEnableIndoorShadows)
-            mShadowSettings->setCastsShadowTraversalMask(mIndoorShadowCastingMask);
-        else
-            mShadowTechnique->disableShadows(true);
-    }
-
-    void ShadowManager::enableOutdoorMode()
-    {
-        if (mEnableShadows)
+        mShadowSettings->setCastsShadowTraversalMask(outdoors ? mOutdoorShadowCastingMask : mIndoorShadowCastingMask);
+        if (mEnableShadows && enabled)
             mShadowTechnique->enableShadows();
-        mShadowSettings->setCastsShadowTraversalMask(mOutdoorShadowCastingMask);
+        else
+            mShadowTechnique->disableShadows();
     }
 }

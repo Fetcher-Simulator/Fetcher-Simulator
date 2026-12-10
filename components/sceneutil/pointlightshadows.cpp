@@ -319,6 +319,16 @@ namespace SceneUtil
     void PointLightShadows::cull(LightManager& scene, osgUtil::CullVisitor& visitor, osg::StateSet& receiver,
         const osg::RefMatrix* view, std::size_t frame, std::vector<PointLight>& lights)
     {
+        const Mode mode = mMode.load(std::memory_order_relaxed);
+        if (auto* stats = visitor.getCurrentCamera()->getStats())
+            stats->setAttribute(static_cast<unsigned int>(frame), "Point shadows enabled", mode != Mode::Disabled);
+        if (mode == Mode::Disabled)
+        {
+            // The clustered lights are rebuilt each frame, but the player shadow uniform is cached.
+            receiver.getOrCreateUniform("omw_PlayerPointShadow", osg::Uniform::FLOAT_VEC2)->set(osg::Vec2f(-1.f, 0.f));
+            return;
+        }
+
         struct Candidate
         {
             int mLightId;
@@ -344,7 +354,6 @@ namespace SceneUtil
         const auto& bounds = scene.getLightsInViewSpace(&visitor, view, frame);
         std::vector<Candidate> candidates;
         candidates.reserve(bounds.size());
-        const bool carriedShadowsEnabled = mCarriedShadowsEnabled.load(std::memory_order_relaxed);
         int index = -1;
         for (const auto& bound : bounds)
         {
@@ -362,8 +371,8 @@ namespace SceneUtil
             }
             const auto carriedLuminance = bound.mLightSource->getCarriedShadowLuminance();
             const bool carried = carriedLuminance.has_value();
-            // Keep held lights in the clustered lighting buffer, but leave all shadow slots to other lights outdoors.
-            if (carried && !carriedShadowsEnabled)
+            // The light still illuminates the scene through the clustered lighting buffer.
+            if (carried && mode == Mode::ExcludeHeldLights)
                 continue;
             const float luminance = carriedLuminance.value_or(lightLuminance(color));
             if (radius <= 2.f || strength <= 0.f || std::min({ color.r(), color.g(), color.b() }) < 0.f

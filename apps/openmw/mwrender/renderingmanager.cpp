@@ -669,11 +669,27 @@ namespace MWRender
     void RenderingManager::setSkyEnabled(bool enabled)
     {
         mSky->setEnabled(enabled);
-        if (enabled)
-            mShadowManager->enableOutdoorMode();
-        else
-            mShadowManager->enableIndoorMode(Settings::shadows());
+        const auto player = MWMechanics::getPlayer();
+        updateShadowMode(player.isInCell() ? player.getCell()->getCell() : nullptr);
         mPostProcessor->getStateUpdater()->setIsInterior(!enabled);
+    }
+
+    void RenderingManager::updateShadowMode(const MWWorld::Cell* cell)
+    {
+        const auto& settings = Settings::shadows();
+        const bool interior = cell && !cell->isExterior() && !cell->isQuasiExterior();
+        const bool enabled = cell
+            && (interior ? settings.mShadowsInInteriors
+                         : cell->isExterior() ? settings.mShadowsInExteriors : settings.mShadowsInQuasiExteriors);
+        const bool sky = mSky->isEnabled();
+        mShadowManager->setSceneMode(sky, enabled && (sky || settings.mEnableIndoorShadows));
+
+        if (mPointLightShadows)
+        {
+            using Mode = SceneUtil::PointLightShadows::Mode;
+            const bool heldLights = interior || !settings.mHeldLightShadowsOnlyIndoors;
+            mPointLightShadows->setMode(!enabled ? Mode::Disabled : heldLights ? Mode::All : Mode::ExcludeHeldLights);
+        }
     }
 
     bool RenderingManager::toggleBorders()
@@ -804,8 +820,7 @@ namespace MWRender
     {
         const MWWorld::Cell* cell = ptr.isInCell() ? ptr.getCell()->getCell() : nullptr;
         mShadowManager->setPlayerCell(cell && !cell->isExterior() ? cell->getNameId() : std::string_view{});
-        if (mPointLightShadows)
-            mPointLightShadows->setCarriedShadowsEnabled(cell && !cell->isExterior() && !cell->isQuasiExterior());
+        updateShadowMode(cell);
         if (mPlayerAnimation.get())
         {
             setupPlayer(ptr);
@@ -817,8 +832,7 @@ namespace MWRender
     void RenderingManager::removePlayer(const MWWorld::Ptr& player)
     {
         mShadowManager->setPlayerCell({});
-        if (mPointLightShadows)
-            mPointLightShadows->setCarriedShadowsEnabled(false);
+        updateShadowMode(nullptr);
         mWater->removeEmitter(player);
     }
 
@@ -1401,6 +1415,7 @@ namespace MWRender
     {
         // Only perform a projection matrix update once if a relevant setting is changed.
         bool updateProjection = false;
+        bool updateShadows = false;
 
         for (Settings::CategorySettingVector::const_iterator it = changed.begin(); it != changed.end(); ++it)
         {
@@ -1482,6 +1497,10 @@ namespace MWRender
                 if (!lightManagersUpdated)
                     mViewer->getSceneData()->accept(visitor);
             }
+            else if (it->first == "Shadows")
+            {
+                updateShadows = true;
+            }
             else if (it->first == "Post Processing" && it->second == "enabled")
             {
                 if (Settings::postProcessing().mEnabled)
@@ -1495,6 +1514,11 @@ namespace MWRender
             }
         }
 
+        if (updateShadows)
+        {
+            const auto player = MWMechanics::getPlayer();
+            updateShadowMode(player.isInCell() ? player.getCell()->getCell() : nullptr);
+        }
         if (updateProjection)
         {
             updateProjectionMatrix();

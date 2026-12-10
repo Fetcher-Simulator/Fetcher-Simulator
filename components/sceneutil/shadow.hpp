@@ -48,9 +48,7 @@ namespace SceneUtil
 
         Shader::ShaderManager::DefineMap getShadowDefines(const Settings::ShadowsCategory& settings) const;
 
-        void enableIndoorMode(const Settings::ShadowsCategory& settings);
-
-        void enableOutdoorMode();
+        void setSceneMode(bool outdoors, bool enabled);
 
         void setPlayerCell(std::string_view name);
 

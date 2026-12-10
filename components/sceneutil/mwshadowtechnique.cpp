@@ -25,6 +25,7 @@
 #include <osg/io_utils>
 #include <osg/Depth>
 #include <osg/ClipControl>
+#include <osg/Stats>
 
 #include <algorithm>
 #include <cmath>
@@ -942,7 +943,6 @@ MWShadowTechnique::MWShadowTechnique():
     _castingPrograms{ nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr }
 {
     _shadowRecievingPlaceholderStateSet = new osg::StateSet;
-    mSetDummyStateWhenDisabled = false;
 }
 
 MWShadowTechnique::MWShadowTechnique(const MWShadowTechnique& vdsm, const osg::CopyOp& copyop):
@@ -954,7 +954,7 @@ MWShadowTechnique::MWShadowTechnique(const MWShadowTechnique& vdsm, const osg::C
 {
     _shadowRecievingPlaceholderStateSet = new osg::StateSet;
     _enableShadows = vdsm._enableShadows;
-    mSetDummyStateWhenDisabled = vdsm.mSetDummyStateWhenDisabled;
+    mUnshadowedState = vdsm.mUnshadowedState;
 }
 
 void MWShadowTechnique::setPlayerShadowAnchor(PositionAttitudeTransform* anchor)
@@ -990,10 +990,9 @@ void MWShadowTechnique::enableShadows()
     _enableShadows = true;
 }
 
-void MWShadowTechnique::disableShadows(bool setDummyState)
+void MWShadowTechnique::disableShadows()
 {
     _enableShadows = false;
-    mSetDummyStateWhenDisabled = setDummyState;
 }
 
 void SceneUtil::MWShadowTechnique::enableDebugHUD()
@@ -1183,28 +1182,17 @@ void MWShadowTechnique::update(osg::NodeVisitor& nv)
 
 void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
 {
+    if (auto* stats = cv.getCurrentCamera()->getStats())
+        stats->setAttribute(cv.getFrameStamp()->getFrameNumber(), "Directional shadows enabled", _enableShadows);
 
     if (!_enableShadows)
     {
-        if (mSetDummyStateWhenDisabled)
-        {
-            osg::ref_ptr<osg::StateSet> dummyState = new osg::StateSet();
-
-            ShadowSettings* settings = getShadowedScene()->getShadowSettings();
-            int baseUnit = settings->getBaseShadowTextureUnit();
-            int endUnit = baseUnit + settings->getNumShadowMapsPerLight();
-            for (int i = baseUnit; i < endUnit; ++i)
-            {
-                dummyState->setTextureAttribute(i, _fallbackShadowMapTexture, osg::StateAttribute::ON);
-                dummyState->addUniform(new osg::Uniform(("shadowTexture" + std::to_string(i - baseUnit)).c_str(), i));
-            }
-
-            cv.pushStateSet(dummyState);
-        }
+        if (mUnshadowedState)
+            cv.pushStateSet(mUnshadowedState);
 
         _shadowedScene->osg::Group::traverse(cv);
 
-        if (mSetDummyStateWhenDisabled)
+        if (mUnshadowedState)
             cv.popStateSet();
 
         return;
@@ -1967,14 +1955,6 @@ void MWShadowTechnique::createShaders()
         _fallbackBaseTexture->setWrap(osg::Texture2D::WRAP_T,osg::Texture2D::REPEAT);
         _fallbackBaseTexture->setFilter(osg::Texture2D::MIN_FILTER,osg::Texture2D::NEAREST);
         _fallbackBaseTexture->setFilter(osg::Texture2D::MAG_FILTER,osg::Texture2D::NEAREST);
-
-        _fallbackShadowMapTexture = new osg::Texture2D(image.get());
-        _fallbackShadowMapTexture->setWrap(osg::Texture2D::WRAP_S,osg::Texture2D::REPEAT);
-        _fallbackShadowMapTexture->setWrap(osg::Texture2D::WRAP_T,osg::Texture2D::REPEAT);
-        _fallbackShadowMapTexture->setFilter(osg::Texture2D::MIN_FILTER,osg::Texture2D::NEAREST);
-        _fallbackShadowMapTexture->setFilter(osg::Texture2D::MAG_FILTER,osg::Texture2D::NEAREST);
-        _fallbackShadowMapTexture->setShadowComparison(true);
-        _fallbackShadowMapTexture->setShadowCompareFunc(osg::Texture::ShadowCompareFunc::ALWAYS);
 
     }
 
