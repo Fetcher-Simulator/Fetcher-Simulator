@@ -1,4 +1,5 @@
 local mp = require("mp")
+local interfaces = require("openmw.interfaces")
 
 local M = {}
 
@@ -50,6 +51,8 @@ local function sameMap(player, data)
     end
 
     local map = mapFromPayload(data)
+    local leaderboard = interfaces.SurfLeaderboard
+    if leaderboard and leaderboard.handlesMap(map) then return end
     if not map then
         return false
     end

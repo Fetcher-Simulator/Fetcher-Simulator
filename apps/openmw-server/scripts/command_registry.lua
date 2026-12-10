@@ -12,6 +12,7 @@ local CATEGORY_ORDER = {
 }
 
 local COMMANDS = {
+    {id="leaderboard",category="Surf",usage="/leaderboard",summary="Show best times for surf courses."},
     {id="voicelines",category="Voice",usage="/voicelines",summary="Browse, preview and bind your available /s voice lines."},
     {
         id = "appearance",

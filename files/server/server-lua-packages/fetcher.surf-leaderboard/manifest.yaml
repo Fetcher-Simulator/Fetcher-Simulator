@@ -1,0 +1,15 @@
+manifestVersion: 3
+packageId: fetcher.surf-leaderboard
+packageVersion: 4
+requiredOpenMWLuaApi: 144
+requiredMultiplayerLuaApi: 12
+dependencies:
+  - fetcher.character-appearance
+files:
+  - client/global.lua
+  - client/player.lua
+scripts:
+  - path: client/global.lua
+    flags: [global]
+  - path: client/player.lua
+    flags: [player]

@@ -3,6 +3,7 @@ local commandRegistry = require("command_registry")
 local Config = require("config")
 local customScripts = require("custom_scripts")
 local types = require("openmw.types")
+local interfaces = require("openmw.interfaces")
 local intentPolicy = require("intent_policy")
 local recordStore = require("recordstore")
 
@@ -1834,6 +1835,9 @@ local function handleChat(player, data)
         if extendedSpeechHandled ~= nil then
             return extendedSpeechHandled
         end
+
+        local leaderboard = interfaces.SurfLeaderboard
+        if leaderboard and leaderboard.handleChat(player.guid, data.message, COMMAND_PREFIX) ~= nil then return false end
 
         local surfHandled = callOptional("surfCommands", "handleChat", player, data, {
             commandPrefix = COMMAND_PREFIX,

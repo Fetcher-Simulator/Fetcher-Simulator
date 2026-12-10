@@ -1,4 +1,5 @@
 GLOBAL: core.lua
+GLOBAL: surf_leaderboard.lua
 GLOBAL: character_appearance.lua
 GLOBAL: hotkeys.lua
 GLOBAL: procedural_synth.lua
