@@ -264,10 +264,11 @@ namespace MWRender
                 const auto staticCasters = Mask_Scene | Mask_CachedStatic | Mask_Terrain;
                 const auto dynamicCasters = Mask_Scene | Mask_UncachedStatic | Mask_Object | Mask_Actor
                     | Mask_ActorAttachmentShadow;
-                sceneRoot->setPointLightShadows(new SceneUtil::PointLightShadows(
+                mPointLightShadows = new SceneUtil::PointLightShadows(
                     *sceneRoot, mShadowManager->getShadowTechnique(), staticCasters, dynamicCasters, Mask_Player,
                     Mask_Actor | Mask_Object, unit,
-                    SceneUtil::getGLExtensions().maxLayerCount, highResolutionFocus, Settings::shadows()));
+                    SceneUtil::getGLExtensions().maxLayerCount, highResolutionFocus, Settings::shadows());
+                sceneRoot->setPointLightShadows(mPointLightShadows.get());
                 globalDefines["pointLightShadows"] = "1";
                 globalDefines["pointShadowTextureUnit"] = std::to_string(unit);
                 globalDefines["focusedPointShadowSlots"] = std::to_string(SceneUtil::PointLightShadows::DynamicSlots - 1);
@@ -801,8 +802,10 @@ namespace MWRender
 
     void RenderingManager::updatePlayerPtr(const MWWorld::Ptr& ptr)
     {
-        mShadowManager->setPlayerCell(ptr.isInCell() && !ptr.getCell()->isExterior()
-                ? ptr.getCell()->getCell()->getNameId() : std::string_view{});
+        const MWWorld::Cell* cell = ptr.isInCell() ? ptr.getCell()->getCell() : nullptr;
+        mShadowManager->setPlayerCell(cell && !cell->isExterior() ? cell->getNameId() : std::string_view{});
+        if (mPointLightShadows)
+            mPointLightShadows->setCarriedShadowsEnabled(cell && !cell->isExterior() && !cell->isQuasiExterior());
         if (mPlayerAnimation.get())
         {
             setupPlayer(ptr);
@@ -814,6 +817,8 @@ namespace MWRender
     void RenderingManager::removePlayer(const MWWorld::Ptr& player)
     {
         mShadowManager->setPlayerCell({});
+        if (mPointLightShadows)
+            mPointLightShadows->setCarriedShadowsEnabled(false);
         mWater->removeEmitter(player);
     }
 

@@ -344,6 +344,7 @@ namespace SceneUtil
         const auto& bounds = scene.getLightsInViewSpace(&visitor, view, frame);
         std::vector<Candidate> candidates;
         candidates.reserve(bounds.size());
+        const bool carriedShadowsEnabled = mCarriedShadowsEnabled.load(std::memory_order_relaxed);
         int index = -1;
         for (const auto& bound : bounds)
         {
@@ -361,6 +362,9 @@ namespace SceneUtil
             }
             const auto carriedLuminance = bound.mLightSource->getCarriedShadowLuminance();
             const bool carried = carriedLuminance.has_value();
+            // Keep held lights in the clustered lighting buffer, but leave all shadow slots to other lights outdoors.
+            if (carried && !carriedShadowsEnabled)
+                continue;
             const float luminance = carriedLuminance.value_or(lightLuminance(color));
             if (radius <= 2.f || strength <= 0.f || std::min({ color.r(), color.g(), color.b() }) < 0.f
                 || luminance <= 0.f)

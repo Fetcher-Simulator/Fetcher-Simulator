@@ -38,6 +38,7 @@ namespace SceneUtil
             int textureUnit, int maxArrayLayers, bool highResolutionFocus, const Settings::ShadowsCategory& settings);
 
         void invalidateStaticGeometry() { mStaticRevision.fetch_add(1, std::memory_order_relaxed); }
+        void setCarriedShadowsEnabled(bool enabled) { mCarriedShadowsEnabled.store(enabled, std::memory_order_relaxed); }
         static void markCarriedLight(LightSource& light, osg::Group& attachment);
 
         void cull(LightManager& scene, osgUtil::CullVisitor& visitor, osg::StateSet& receiver,
@@ -69,6 +70,7 @@ namespace SceneUtil
         Layer mCarried;
         osg::ref_ptr<osg::Texture2DArray> mFocusedDepth;
         std::atomic<std::uint64_t> mStaticRevision{ 1 };
+        std::atomic<bool> mCarriedShadowsEnabled{ false };
         double mLastFrameTime = -1.0;
         unsigned int mPlayerCasterMask;
         unsigned int mFocusCasterMask;
