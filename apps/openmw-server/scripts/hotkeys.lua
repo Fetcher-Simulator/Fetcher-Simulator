@@ -1,7 +1,9 @@
 -- Dedicated-server authority. All data belongs to the authenticated character.
 local mp=require('mp')
 local speech=require('speech_commands')
-local store=mp.storage.globalSection('FetcherHotkeys')
+local STORAGE='FetcherHotkeys'
+local STATE_KEY='state'
+local legacy=mp.storage.globalSection(STORAGE)
 local sessions,rates={},{}
 local serial=0
 local function int(n,a,b) return type(n)=='number' and n==n and n%1==0 and n>=a and n<=b end
@@ -11,8 +13,7 @@ local function valid(b)
     for key in pairs(b) do if key~='kind' and key~='id' then return false end end
     return true
 end
-local function state(p)
-    local saved=store:getCopy(tostring(p.characterId))
+local function normalizeState(saved)
     local result={version=1,pages=3,base=1,slots={}}
     if type(saved)~='table' then return result end
     if int(saved.pages,1,16) then result.pages=saved.pages end
@@ -23,6 +24,21 @@ local function state(p)
     return result
 end
 local function send(p,data) data.version=1;mp.send(p.guid,'Hotkeys_Message',data) end
+local function save(p,hotbar)
+    local ok,written=pcall(mp.setCharacterStorageForCharacter,p.characterId,STORAGE,STATE_KEY,hotbar)
+    if ok and written then return true end
+    mp.log('[Hotkeys] Could not save hotbar for character '..tostring(p.characterId))
+    send(p,{op='error',text='Could not save hotbar changes. Please try again.'})
+    return false
+end
+local function state(p)
+    local saved=mp.getCharacterStorageForCharacter(p.characterId,STORAGE,STATE_KEY)
+    if saved~=nil then return normalizeState(saved) end
+    local previous=legacy:getCopy(tostring(p.characterId))
+    local hotbar=normalizeState(previous)
+    if previous~=nil then save(p,hotbar) end
+    return hotbar
+end
 local function voices(p)
     local list=speech.catalogue(p);local byId={}
     for _,entry in ipairs(list) do byId[entry.id]=entry end
@@ -80,8 +96,7 @@ local function request(d)
         if not int(d.page,1,saved.pages) then return end
         saved.base=d.page
     else return end
-    store:set(tostring(p.characterId),saved)
-    send(p,{op='state',token=s.token,state=saved})
+    if save(p,saved) then send(p,{op='state',token=s.token,state=saved}) end
 end
 return {eventHandlers={Hotkeys_Request=request,
     OnPlayerDisconnect=function(d) sessions[d.guid]=nil;rates[d.guid]=nil end}}

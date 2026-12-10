@@ -31,17 +31,25 @@ p.sendMessage=function(_,text) messages[#messages+1]=text end
 local q={guid=12,characterId=200,race='elf',isMale=false,gender=0,charGenComplete=true,health=100,name='Other'}
 q.sendMessage=p.sendMessage
 local players={[11]=p,[12]=q}
-local sections={}
-local function section(name)
-    sections[name]=sections[name] or {}
-    return {getCopy=function(_,key) local value=sections[name][key];if value then return Model.state(value) end end,
-        set=function(_,key,value) sections[name][key]=Model.state(value) end}
-end
+local legacy={['100']={pages=4,base=2,slots={['35']={kind='voice',id='sound/vo/m/hello.mp3'}}}}
+local savedHotbars,failWrite={},false
 local events={}
 package.loaded.mp={getUptime=function() return now end,getPlayer=function(id) return players[id] end,
     send=function(guid,event,data) events[#events+1]={guid=guid,event=event,data=data} end,
     playSpeech=function(guid,path) played[#played+1]={guid=guid,path=path};return true end,log=function() end,
-    storage={globalSection=section}}
+    storage={globalSection=function(namespace)
+        assert(namespace=='FetcherHotkeys')
+        return {getCopy=function(_,key) return legacy[key] end}
+    end},
+    getCharacterStorageForCharacter=function(id,namespace,key)
+        assert(namespace=='FetcherHotkeys' and key=='state')
+        return savedHotbars[id] and Model.state(savedHotbars[id])
+    end,
+    setCharacterStorageForCharacter=function(id,namespace,key,state)
+        assert(namespace=='FetcherHotkeys' and key=='state')
+        if failWrite then return false end
+        savedHotbars[id]=Model.state(state);return true
+    end}
 package.loaded.config={SPEECH_COOLDOWN_SECONDS=1}
 package.loaded.speech_data={races={elf={default={male={hello={{'001','Vo/m/hello.mp3'}}},female={hello={{'001','Vo/f/hello.mp3'}}}},
     tb={male={hello={{'002','Vo/m/tb.mp3'}}}}}},global={misc={{'irrelevant','Vo/misc/a.mp3'}}}}
@@ -80,15 +88,20 @@ local function request(pid,op,extra)
 end
 local function latest() return events[#events].data end
 request(11,'load');local token=latest().token
-check(events[#events].guid==11 and latest().state.pages==3,'state goes only to authenticated character')
+check(events[#events].guid==11 and latest().state.pages==4,'state goes only to authenticated character')
+check(savedHotbars[100].base==2 and savedHotbars[100].slots['35'],'legacy page and slot assignments migrate to the database')
 request(12,'bind',{token=token,index=1,binding={kind='item',id='potion'}})
-check(not sections.FetcherHotkeys['200'],'another player cannot reuse token')
+check(not savedHotbars[200],'another player cannot reuse token')
 request(11,'bind',{token=token,index=20,binding={kind='voice',id='sound/vo/m/hello.mp3'}})
-check(latest().state.slots['20'].kind=='voice','available voice can be bound')
+check(latest().state.slots['20'].kind=='voice' and savedHotbars[100].slots['20'],'available voice is saved before being acknowledged')
+failWrite=true
+request(11,'bind',{token=token,index=20,binding={kind='voice',id='sound/vo/mod/new.mp3'}})
+check(latest().op=='error' and savedHotbars[100].slots['20'].id=='sound/vo/m/hello.mp3','failed writes report an error and preserve the last saved binding')
+failWrite=false
 request(11,'bind',{token=token,index=1,binding={kind='voice',id='sound/vo/f/hello.mp3'}})
-check(not sections.FetcherHotkeys['100'].slots['1'],'wrong race/sex binding rejected')
+check(not savedHotbars[100].slots['1'],'wrong race/sex binding rejected')
 request(11,'bind',{token=token,index=161,binding={kind='item',id='x'}})
-check(not sections.FetcherHotkeys['100'].slots['161'],'out-of-range slot rejected')
+check(not savedHotbars[100].slots['161'],'out-of-range slot rejected')
 request(11,'pages',{token=token,pages=1});request(11,'pages',{token=token,pages=3})
 check(latest().state.slots['20'],'server preserves assignments when reducing and increasing pages')
 request(11,'play',{token=token,id='sound/vo/m/hello.mp3'})
@@ -101,7 +114,7 @@ check(#played==1,'previously bound voice loses playback access after appearance 
 request(11,'play',{token=token,id='https://host/evil.mp3'})
 check(#played==1,'arbitrary paths and URLs are never forwarded')
 p.characterId=300;request(11,'bind',{token=token,index=1,binding={kind='item',id='x'}})
-check(not sections.FetcherHotkeys['300'],'stale token cannot write another character')
+check(not savedHotbars[300],'stale token cannot write another character')
 p.characterId=100;p.isMale=true;p.gender=1;now=14
 server.OnPlayerDisconnect{guid=11};request(11,'load');token=latest().token
 check(latest().state.slots['20'],'bindings persist across disconnect')
@@ -111,7 +124,13 @@ local old=#events
 request(11,'catalogue',{token=token});check(#events==old,'catalogue requests are rate limited')
 request(11,'bind',{token=token,index=20});check(not latest().state.slots['20'],'slot can be cleared')
 request(11,'bind',{token=token,index=4,binding={kind='command',id='/admin'}})
-check(not sections.FetcherHotkeys['100'].slots['4'],'server rejects arbitrary command actions')
+check(not savedHotbars[100].slots['4'],'server rejects arbitrary command actions')
+request(11,'bind',{token=token,index=35});check(not latest().state.slots['35'],'a migrated slot can be cleared')
+request(11,'bind',{token=token,index=20,binding={kind='voice',id='sound/vo/mod/new.mp3'}})
+server=load(root..'/apps/openmw-server/scripts/hotkeys.lua').eventHandlers
+request(11,'load')
+check(latest().state.slots['20'].id=='sound/vo/mod/new.mp3' and not latest().state.slots['35'],
+    'restart restores database writes without reverting to stale legacy assignments')
 local commands=load(root..'/apps/openmw-server/scripts/hotkeys_commands.lua')
 check(commands.handleChat(p,{message='/voicelines'},{commandPrefix='/'})==false and latest().op=='voices','chat command opens the voice browser')
 check(commands.handleChat(p,{message='!voicelines'},{commandPrefix='!'})==false and latest().op=='voices','custom command prefixes work')
