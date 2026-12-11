@@ -41,7 +41,10 @@ end
 
 local function button(caption, x, y, width, fn)
     local layout = Style.button(caption, x, y, width, 30)
-    layout.events = {mouseClick = callback(fn)}
+    layout.events = {mouseClick = callback(function()
+        Style.playClick()
+        fn()
+    end)}
     return layout
 end
 

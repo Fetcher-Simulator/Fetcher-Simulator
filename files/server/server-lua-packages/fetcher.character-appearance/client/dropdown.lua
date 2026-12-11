@@ -52,7 +52,10 @@ function D.open(owner,entries,selected,choose,y)
         layout.events={focusGain=callback(function() highlight(true) end),focusLoss=callback(function() highlight(false) end),
             mouseClick=callback(function()
             local entry=self.visible and self.visible[i]
-            if self.active and entry then D.close(owner);choose(entry.id) end
+            if not self.active or not entry then return end
+            Style.playClick()
+            D.close(owner)
+            choose(entry.id)
         end)}
         self.rows[i]=element(layout);content[#content+1]=self.rows[i]
     end

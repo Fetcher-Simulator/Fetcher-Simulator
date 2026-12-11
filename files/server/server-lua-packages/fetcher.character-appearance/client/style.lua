@@ -1,5 +1,6 @@
 -- Reuse Morrowind's MWUI text colours, borders and original button textures.
 local ui=require('openmw.ui')
+local ambient=require('openmw.ambient')
 local util=require('openmw.util')
 local I=require('openmw.interfaces')
 local v=util.vector2
@@ -9,6 +10,9 @@ S.header=S.templates.textHeader.props.textColor
 S.disabled=util.color.rgb(179/255,168/255,135/255)
 S.bad=util.color.rgb(.8,.24,.12)
 local white=ui.texture{path='white'}
+function S.playClick()
+    ambient.playSound('menu click', {scale = false})
+end
 function S.image(x,y,w,h,color)
     return {type=ui.TYPE.Image,props={position=v(x,y),size=v(w,h),resource=white,color=color}}
 end

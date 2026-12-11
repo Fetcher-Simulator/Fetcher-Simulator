@@ -25,6 +25,11 @@ local ui = {
     end,
 }
 package.loaded['openmw.ui'] = ui
+local clicks = 0
+package.loaded['openmw.ambient'] = {playSound = function(id, options)
+    assert(id == 'menu click' and options.scale == false)
+    clicks = clicks + 1
+end}
 package.loaded['openmw.util'] = {vector2 = vec, color = {rgb = function(...) return {...} end}}
 package.loaded['openmw.input'] = {KEY = {Escape = 1}, isMouseButtonPressed = function() return held end}
 package.loaded['openmw.async'] = {callback = function(_, fn) return fn end}
@@ -96,4 +101,12 @@ assert(resized.size.x == 390 and resized.size.y == 385, 'minimum size is enforce
 assert(resized.position.x + resized.size.x == right and resized.position.y + resized.size.y == bottom,
     'shrinking from the upper left anchors the opposite edges')
 assert(hasText('4–10 of 40'), 'shrinking recomputes visible rows and the scroll range')
+assert(clicks == 0, 'opening, scrolling and resizing are silent')
+for _, child in ipairs(root.layout.content) do
+    if child.events and child.content and child.content[1].props.text == 'Refresh' then
+        child.events.mouseClick()
+        break
+    end
+end
+assert(clicks == 1, 'refresh plays one menu click')
 print('Surf leaderboard window passed native border, resize, input capture and scrollbar checks')

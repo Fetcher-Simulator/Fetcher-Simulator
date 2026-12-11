@@ -165,6 +165,11 @@ local types={Player={CONTROL_SWITCH={Looking='look',ViewMode='view',VanityMode='
     setControlSwitch=function(p,key,value) check(p==player,'control mutation targets self');switches[key]=value end,
     previewAppearance=function(p,value) check(p==player,'preview targets self');previews[#previews+1]={value=value} end}}
 package.loaded['openmw.ui']=ui
+local clicks=0
+package.loaded['openmw.ambient']={playSound=function(id,options)
+    assert(id=='menu click' and options.scale==false)
+    clicks=clicks+1
+end}
 package.loaded['openmw.util']={vector2=v,vector3=v,color={rgb=function(...) return {...} end}}
 package.loaded['openmw.async']={callback=function(_,fn) return fn end}
 package.loaded['openmw.interfaces']=I;package.loaded['openmw.self']=player;package.loaded['openmw.types']=types
@@ -265,6 +270,7 @@ editor.view:rotate(0,10000);check(editor.view.elevation==1,'orbit elevation is b
 editor.view:rotate(0,-10000);check(editor.view.elevation==-.65,'orbit elevation is bounded below')
 editor.cycles.head[1].layout.events.mouseClick()
 check(editor.selection.head==heads[#heads].id,'left arrow wraps to the last compatible head')
+check(clicks==1,'an appearance button plays one menu click')
 editor.cycles.head[2].layout.events.mouseClick()
 check(editor.selection.head==heads[1].id,'right arrow wraps to the first compatible head')
 editor.cycles.hair[2].layout.events.mouseClick()
@@ -298,6 +304,9 @@ check(editor.dropdown.rows[1].layout.content[1].props.textColor==style.header,'h
 editor.dropdown.search.layout.events.textChanged('dragon_head_1999')
 check(#editor.dropdown.matches==1 and editor.dropdown.rows[1].layout.props.visible,'search reaches late custom records')
 editor.dropdown:wheel(-30);check(editor.dropdown.offset==0,'filtered scrolling stays in bounds')
+local beforeChoice=clicks
+editor.dropdown.rows[1].layout.events.mouseClick()
+check(clicks==beforeChoice+1 and not editor.dropdown,'choosing a dropdown row plays one menu click')
 check(focusRequests[1]==false,'appearance opens with no text input focus')
 editor:pageTo('body')
 check(not editor.fields.race.layout.props.visible and editor.fields.rig.layout.props.visible,'body controls replace identity controls without covering the camera')

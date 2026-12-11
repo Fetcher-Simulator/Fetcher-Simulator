@@ -42,7 +42,11 @@ function E:button(caption,x,y,width,fn)
         else props.textColor=not state.enabled and Style.disabled or hover and Style.header or Style.normal end
         state.element:update()
     end
-    layout.events={mouseClick=callback(function() if not self.closed and state.enabled then fn() end end),
+    layout.events={mouseClick=callback(function()
+        if self.closed or not state.enabled then return end
+        Style.playClick()
+        fn()
+    end),
         focusGain=callback(function() colour(true) end),focusLoss=callback(function() colour(false) end)}
     state.element=self:element(layout);state.colour=colour;self.buttons[state.element]=state
     return state.element

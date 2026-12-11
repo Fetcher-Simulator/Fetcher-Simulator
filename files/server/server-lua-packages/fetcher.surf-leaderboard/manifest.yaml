@@ -1,6 +1,6 @@
 manifestVersion: 3
 packageId: fetcher.surf-leaderboard
-packageVersion: 5
+packageVersion: 6
 requiredOpenMWLuaApi: 144
 requiredMultiplayerLuaApi: 12
 dependencies:
