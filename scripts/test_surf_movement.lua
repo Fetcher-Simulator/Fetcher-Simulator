@@ -29,14 +29,17 @@ package.preload.config=function()
  }}
 end
 local commands=assert(loadfile(root..'/apps/openmw-server/scripts/surf_commands.lua'))()
-local marks=assert(loadfile(root..'/apps/openmw-server/scripts/mark_recall.lua'))()
-marks.onServerInit()
-for _,id in ipairs{'surf_mesa_mw','surf_utopia_mw','surf_kitsune_mw'} do
+commands.onServerInit()
+for _,id in ipairs{'surf_giza','surf_mesa_mw','surf_utopia_mw','surf_kitsune_mw'} do
  check(cells[id].enabled and cells[id].normalizeMovement,id..' must opt in')
  check(cells[id].referenceSpeed==100 and cells[id].referenceAthletics==100 and cells[id].referenceAcrobatics==50,id..' reference baseline')
+ check(cells[id].maxAirSpeed==30,id..' uses the Giza air-speed limit')
+ for key,value in pairs(cells.surf_giza) do
+  check(cells[id][key]==value,id..' uses the Giza value for '..key)
+ end
 end
-check(cells.surf_kitsune_mw.gravity==1.6 and cells.surf_kitsune_mw.airAccel==600,'Existing map tuning retained')
-check(not cells.Balmora,'Ordinary cells remain unchanged')
+check(cells.surf_giza.gravity==1.3 and cells.surf_giza.airAccel==300 and cells.surf_giza.overbounce==3.5,'Giza tuning retained')
+check(not cells.Balmora and not mp.defaults.enabled,'Ordinary cells remain unchanged')
 local player={guid=1,name='Tester',cell='surf_mesa_mw',charGenComplete=true,characterId=42,health=100}
 connected[1]=player
 connected[2]={guid=2,characterId=99,charGenComplete=true,health=100}

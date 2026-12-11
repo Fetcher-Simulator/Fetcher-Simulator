@@ -374,6 +374,16 @@ function M.onPlayerDisconnect(data)
     end
 end
 
+function M.onServerInit()
+    local settings = copyDefaults()
+    settings.enabled = true
+    settings.normalizeMovement = true
+    settings.maxAirSpeed = 30
+    for _, map in ipairs(MAPS) do
+        mp.setCellPhysics(map.cell, settings)
+    end
+end
+
 syncDefaultsToServer()
 
 return M

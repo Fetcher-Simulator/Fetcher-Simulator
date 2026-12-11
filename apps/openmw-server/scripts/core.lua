@@ -1945,6 +1945,7 @@ return {
             admins = {}
             adminRuntimeStorage:reset()
             callOptional("markRecallCommands", "onServerInit")
+            callOptional("surfCommands", "onServerInit")
             recordStore.onServerInit()
             callOptional("recordDynamicTest", "onServerInit")
             callOptional("destructibleSpawners", "onServerInit")
