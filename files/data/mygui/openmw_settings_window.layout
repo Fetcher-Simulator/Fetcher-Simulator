@@ -830,7 +830,6 @@
                                     <UserString key="SettingCategory" value="Shadows"/>
                                     <UserString key="SettingName" value="enable shadows"/>
                                     <UserString key="SettingType" value="CheckButton"/>
-                                    <UserString key="SettingRequiresRestart" value="true"/>
                                 </Widget>
                                 <Widget type="AutoSizedTextBox" skin="SandText">
                                     <Property key="Caption" value="#{OMWEngine:ShadowsEnableDirectional}"/>
@@ -844,7 +843,6 @@
                                     <UserString key="SettingCategory" value="Shadows"/>
                                     <UserString key="SettingName" value="enable point light shadows"/>
                                     <UserString key="SettingType" value="CheckButton"/>
-                                    <UserString key="SettingRequiresRestart" value="true"/>
                                 </Widget>
                                 <Widget type="AutoSizedTextBox" skin="SandText">
                                     <Property key="Caption" value="#{OMWEngine:ShadowsEnablePointLights}"/>
@@ -861,7 +859,6 @@
                                     <UserString key="SettingCategory" value="Shadows"/>
                                     <UserString key="SettingName" value="player shadows"/>
                                     <UserString key="SettingType" value="CheckButton"/>
-                                    <UserString key="SettingRequiresRestart" value="true"/>
                                 </Widget>
                                 <Widget type="AutoSizedTextBox" skin="SandText">
                                     <Property key="Caption" value="#{OMWEngine:ShadowsPlayer}"/>
@@ -875,7 +872,6 @@
                                     <UserString key="SettingCategory" value="Shadows"/>
                                     <UserString key="SettingName" value="actor shadows"/>
                                     <UserString key="SettingType" value="CheckButton"/>
-                                    <UserString key="SettingRequiresRestart" value="true"/>
                                 </Widget>
                                 <Widget type="AutoSizedTextBox" skin="SandText">
                                     <Property key="Caption" value="#{OMWEngine:ShadowsActors}"/>
@@ -889,7 +885,6 @@
                                     <UserString key="SettingCategory" value="Shadows"/>
                                     <UserString key="SettingName" value="object shadows"/>
                                     <UserString key="SettingType" value="CheckButton"/>
-                                    <UserString key="SettingRequiresRestart" value="true"/>
                                 </Widget>
                                 <Widget type="AutoSizedTextBox" skin="SandText">
                                     <Property key="Caption" value="#{OMWEngine:ShadowsObjects}"/>
@@ -903,7 +898,6 @@
                                     <UserString key="SettingCategory" value="Shadows"/>
                                     <UserString key="SettingName" value="terrain shadows"/>
                                     <UserString key="SettingType" value="CheckButton"/>
-                                    <UserString key="SettingRequiresRestart" value="true"/>
                                 </Widget>
                                 <Widget type="AutoSizedTextBox" skin="SandText">
                                     <Property key="Caption" value="#{OMWEngine:ShadowsTerrain}"/>

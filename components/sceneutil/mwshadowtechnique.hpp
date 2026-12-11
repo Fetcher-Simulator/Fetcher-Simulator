@@ -92,7 +92,7 @@ namespace SceneUtil {
         virtual void disableFrontFaceCulling();
 
         virtual void setupCastingShader(Shader::ShaderManager &shaderManager);
-        void setPlayerShadowFocus(bool enabled) { mPlayerShadowFocus = enabled; }
+        void setPlayerShadowFocus(bool enabled);
         void setPlayerShadowAnchor(PositionAttitudeTransform* anchor);
         void setRegionalShadowBounds(const std::array<osg::BoundingBoxd, 2>& bounds) { mRegionalShadowBounds = bounds; }
 

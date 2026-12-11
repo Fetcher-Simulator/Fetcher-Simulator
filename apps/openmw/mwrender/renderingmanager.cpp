@@ -227,59 +227,39 @@ namespace MWRender
         sceneRoot->setNodeMask(Mask_Scene);
         sceneRoot->setName("Scene Root");
 
-        int shadowCastingTraversalMask = Mask_Scene;
-        if (Settings::shadows().mActorShadows)
-            shadowCastingTraversalMask |= Mask_Actor;
-        if (Settings::shadows().mPlayerShadows)
-            shadowCastingTraversalMask |= Mask_Player;
-
-        if (Settings::shadows().mActorShadows || Settings::shadows().mPlayerShadows)
-            shadowCastingTraversalMask |= Mask_ActorAttachmentShadow;
-
-        int indoorShadowCastingTraversalMask = shadowCastingTraversalMask;
-        if (Settings::shadows().mObjectShadows)
-            shadowCastingTraversalMask |= (Mask_Object | Mask_Static);
-        if (Settings::shadows().mTerrainShadows)
-            shadowCastingTraversalMask |= Mask_Terrain;
-
-        mShadowManager = std::make_unique<SceneUtil::ShadowManager>(sceneRoot, mRootNode, shadowCastingTraversalMask,
-            indoorShadowCastingTraversalMask, Mask_Terrain | Mask_Object | Mask_Static, Settings::shadows(),
-            mResourceSystem->getSceneManager()->getShaderManager());
+        auto& shaderManager = resourceSystem->getSceneManager()->getShaderManager();
+        const int otherTextureUnits = 1 + static_cast<int>(mSkyBlending); // Opaque depth and optional sky RTT.
+        mShadowManager = std::make_unique<SceneUtil::ShadowManager>(sceneRoot, mRootNode,
+            Mask_Terrain | Mask_Object | Mask_Static, Settings::shadows(), shaderManager, otherTextureUnits);
 
         Shader::ShaderManager::DefineMap globalDefines = Shader::getDefaultDefines();
-        Shader::ShaderManager::DefineMap shadowDefines = mShadowManager->getShadowDefines(Settings::shadows());
-        Shader::ShaderManager::DefineMap lightDefines = sceneRoot->getLightDefines();
+        const auto shadowDefines = mShadowManager->getShadowDefines(Settings::shadows());
+        const auto lightDefines = sceneRoot->getLightDefines();
 
-        if (Settings::shadows().mEnablePointLightShadows)
+        constexpr int pointShadowUnits = SceneUtil::PointLightShadows::TextureUnits;
+        const int maxArrayLayers = SceneUtil::getGLExtensions().maxLayerCount;
+        // Prepare the shader bindings once. Shadow maps are allocated by OSG on first use.
+        if (sceneRoot->isClusteredSupported() && !Stereo::getStereo()
+            && maxArrayLayers >= SceneUtil::PointLightShadows::DynamicArrayLayers
+            && shaderManager.getAvailableTextureUnits() >= 10 + pointShadowUnits)
         {
-            auto& shaderManager = resourceSystem->getSceneManager()->getShaderManager();
-            constexpr int pointShadowUnits = SceneUtil::PointLightShadows::TextureUnits;
-            if (sceneRoot->isClusteredSupported() && !Stereo::getStereo()
-                && SceneUtil::getGLExtensions().maxLayerCount >= SceneUtil::PointLightShadows::DynamicArrayLayers
-                && shaderManager.getAvailableTextureUnits() >= 10 + pointShadowUnits)
-            {
-                const bool highResolutionFocus = shaderManager.getAvailableTextureUnits() >= 11 + pointShadowUnits;
-                const int unit = shaderManager.reserveGlobalTextureUnits(
-                    Shader::ShaderManager::Slot::PointShadowMaps, pointShadowUnits + (highResolutionFocus ? 1 : 0));
-                const auto staticCasters = Mask_Scene | Mask_CachedStatic | Mask_Terrain;
-                const auto dynamicCasters = Mask_Scene | Mask_UncachedStatic | Mask_Object | Mask_Actor
-                    | Mask_ActorAttachmentShadow;
-                mPointLightShadows = new SceneUtil::PointLightShadows(
-                    *sceneRoot, mShadowManager->getShadowTechnique(), staticCasters, dynamicCasters, Mask_Player,
-                    Mask_Actor | Mask_Object, unit,
-                    SceneUtil::getGLExtensions().maxLayerCount, highResolutionFocus, Settings::shadows());
-                sceneRoot->setPointLightShadows(mPointLightShadows.get());
-                globalDefines["pointLightShadows"] = "1";
-                globalDefines["pointShadowTextureUnit"] = std::to_string(unit);
-                globalDefines["focusedPointShadowSlots"] = std::to_string(SceneUtil::PointLightShadows::DynamicSlots - 1);
-                globalDefines["highResolutionFocusedShadows"] = highResolutionFocus ? "1" : "0";
-                globalDefines["focusedPointShadowTextureUnit"]
-                    = std::to_string(unit + SceneUtil::PointLightShadows::FocusedTextureUnit);
-                Log(Debug::Info) << "Point light shadows enabled for the clustered renderer";
-            }
-            else
-                Log(Debug::Warning) << "Point light shadows unavailable for this renderer";
+            const bool highResolutionFocus = shaderManager.getAvailableTextureUnits() >= 11 + pointShadowUnits;
+            const int unit = shaderManager.reserveGlobalTextureUnits(
+                Shader::ShaderManager::Slot::PointShadowMaps, pointShadowUnits + (highResolutionFocus ? 1 : 0));
+            mPointLightShadows = new SceneUtil::PointLightShadows(
+                *sceneRoot, mShadowManager->getShadowTechnique(), Mask_Player, unit, maxArrayLayers,
+                highResolutionFocus, Settings::shadows());
+            sceneRoot->setPointLightShadows(mPointLightShadows.get());
+            globalDefines["pointLightShadows"] = "1";
+            globalDefines["pointShadowTextureUnit"] = std::to_string(unit);
+            globalDefines["focusedPointShadowSlots"] = std::to_string(SceneUtil::PointLightShadows::DynamicSlots - 1);
+            globalDefines["highResolutionFocusedShadows"] = highResolutionFocus ? "1" : "0";
+            globalDefines["focusedPointShadowTextureUnit"]
+                = std::to_string(unit + SceneUtil::PointLightShadows::FocusedTextureUnit);
         }
+        else if (Settings::shadows().mEnablePointLightShadows)
+            Log(Debug::Warning) << "Point light shadows unavailable for this renderer";
+        updateShadowCasters();
 
         for (auto itr = shadowDefines.begin(); itr != shadowDefines.end(); itr++)
             globalDefines[itr->first] = itr->second;
@@ -674,6 +654,50 @@ namespace MWRender
         mPostProcessor->getStateUpdater()->setIsInterior(!enabled);
     }
 
+    void RenderingManager::updateShadowCasters()
+    {
+        const auto& settings = Settings::shadows();
+        const bool actors = settings.mActorShadows;
+        const bool player = settings.mPlayerShadows;
+        const bool objects = settings.mObjectShadows;
+        const bool terrain = settings.mTerrainShadows;
+
+        unsigned int indoor = Mask_Scene;
+        if (actors)
+            indoor |= Mask_Actor;
+        if (player)
+            indoor |= Mask_Player;
+        if (actors || player)
+            indoor |= Mask_ActorAttachmentShadow;
+        unsigned int outdoor = indoor;
+        if (objects)
+            outdoor |= Mask_Object | Mask_Static;
+        if (terrain)
+            outdoor |= Mask_Terrain;
+        mShadowManager->setCasterMasks(outdoor, indoor, player);
+
+        if (mPointLightShadows)
+        {
+            unsigned int staticMask = Mask_Scene;
+            unsigned int dynamicMask = Mask_Scene;
+            unsigned int focusMask = 0;
+            if (terrain)
+                staticMask |= Mask_Terrain;
+            if (objects)
+            {
+                staticMask |= Mask_CachedStatic;
+                dynamicMask |= Mask_UncachedStatic | Mask_Object;
+                focusMask |= Mask_Object;
+            }
+            if (actors)
+            {
+                dynamicMask |= Mask_Actor | Mask_ActorAttachmentShadow;
+                focusMask |= Mask_Actor;
+            }
+            mPointLightShadows->setCasterMasks(staticMask, dynamicMask, focusMask, player);
+        }
+    }
+
     void RenderingManager::updateShadowMode(const MWWorld::Cell* cell)
     {
         const auto& settings = Settings::shadows();
@@ -682,13 +706,15 @@ namespace MWRender
             && (interior ? settings.mShadowsInInteriors
                          : cell->isExterior() ? settings.mShadowsInExteriors : settings.mShadowsInQuasiExteriors);
         const bool sky = mSky->isEnabled();
-        mShadowManager->setSceneMode(sky, enabled && (sky || settings.mEnableIndoorShadows));
+        mShadowManager->setSceneMode(sky, enabled && settings.mEnableShadows && (sky || settings.mEnableIndoorShadows));
 
         if (mPointLightShadows)
         {
             using Mode = SceneUtil::PointLightShadows::Mode;
             const bool heldLights = interior || !settings.mHeldLightShadowsOnlyIndoors;
-            mPointLightShadows->setMode(!enabled ? Mode::Disabled : heldLights ? Mode::All : Mode::ExcludeHeldLights);
+            mPointLightShadows->setMode(!enabled || !settings.mEnablePointLightShadows
+                    ? Mode::Disabled
+                    : heldLights ? Mode::All : Mode::ExcludeHeldLights);
         }
     }
 
@@ -1416,6 +1442,7 @@ namespace MWRender
         // Only perform a projection matrix update once if a relevant setting is changed.
         bool updateProjection = false;
         bool updateShadows = false;
+        bool updateCasters = false;
 
         for (Settings::CategorySettingVector::const_iterator it = changed.begin(); it != changed.end(); ++it)
         {
@@ -1500,6 +1527,8 @@ namespace MWRender
             else if (it->first == "Shadows")
             {
                 updateShadows = true;
+                updateCasters |= it->second == "actor shadows" || it->second == "player shadows"
+                    || it->second == "object shadows" || it->second == "terrain shadows";
             }
             else if (it->first == "Post Processing" && it->second == "enabled")
             {
@@ -1516,8 +1545,15 @@ namespace MWRender
 
         if (updateShadows)
         {
+            const bool threaded = mViewer->areThreadsRunning();
+            if (threaded)
+                mViewer->stopThreading();
+            if (updateCasters)
+                updateShadowCasters();
             const auto player = MWMechanics::getPlayer();
             updateShadowMode(player.isInCell() ? player.getCell()->getCell() : nullptr);
+            if (threaded)
+                mViewer->startThreading();
         }
         if (updateProjection)
         {

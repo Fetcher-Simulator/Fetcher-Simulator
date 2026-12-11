@@ -28,6 +28,7 @@ $buildFiles = [ordered]@{
     'defaults.bin' = 'defaults.bin'
     'resources/vfs/mygui/openmw_settings_window.layout' = 'resources/vfs/mygui/openmw_settings_window.layout'
     'resources/vfs/l10n/OMWEngine/en.yaml' = 'resources/vfs/l10n/OMWEngine/en.yaml'
+    'resources/shaders/compatibility/shadows_fragment.glsl' = 'resources/shaders/compatibility/shadows_fragment.glsl'
     'openmw.exe' = 'openmw-point-shadow-test.exe'
 }
 foreach ($path in @($settings, $keys) + @($buildFiles.Keys | ForEach-Object { Join-Path $build $_ })) {

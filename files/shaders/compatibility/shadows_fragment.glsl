@@ -1,6 +1,7 @@
 #define SHADOWS @shadows_enabled
 
 #if SHADOWS
+    uniform bool omw_DirectionalShadowsActive;
     uniform float maximumShadowMapDistance;
     uniform float shadowFadeStart;
     uniform vec2 shadowMapTexelSize;
@@ -184,6 +185,8 @@ float unshadowedLightRatio(float distance)
 {
     float shadowing = 1.0;
 #if SHADOWS
+    if (!omw_DirectionalShadowsActive)
+        return 1.0;
 #if @limitShadowMapDistance
     float fade = clamp((distance - shadowFadeStart) / (maximumShadowMapDistance - shadowFadeStart), 0.0, 1.0);
 #else
@@ -232,6 +235,8 @@ float unshadowedLightRatio(float distance)
 void applyShadowDebugOverlay()
 {
 #if SHADOWS && @useShadowDebugOverlay
+    if (!omw_DirectionalShadowsActive)
+        return;
     bool doneOverlay = false;
     float colourIndex = 0.0;
     @foreach shadow_texture_unit_index @shadow_texture_unit_list

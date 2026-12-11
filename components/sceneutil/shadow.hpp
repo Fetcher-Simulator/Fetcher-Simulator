@@ -37,17 +37,16 @@ namespace SceneUtil
         static const ShadowManager& instance();
 
         explicit ShadowManager(osg::ref_ptr<osg::Group> sceneRoot, osg::ref_ptr<osg::Group> rootNode,
-            unsigned int outdoorShadowCastingMask, unsigned int indoorShadowCastingMask, unsigned int worldMask,
-            const Settings::ShadowsCategory& settings, Shader::ShaderManager& shaderManager);
+            unsigned int worldMask, const Settings::ShadowsCategory& settings,
+            Shader::ShaderManager& shaderManager, int otherTextureUnits);
         ~ShadowManager();
-
-        void setupShadowSettings(const Settings::ShadowsCategory& settings, Shader::ShaderManager& shaderManager);
 
         void disableShadowsForStateSet(osg::StateSet& stateset) const;
         MWShadowTechnique& getShadowTechnique() { return *mShadowTechnique; }
 
         Shader::ShaderManager::DefineMap getShadowDefines(const Settings::ShadowsCategory& settings) const;
 
+        void setCasterMasks(unsigned int outdoor, unsigned int indoor, bool playerShadows);
         void setSceneMode(bool outdoors, bool enabled);
 
         void setPlayerCell(std::string_view name);
@@ -55,7 +54,9 @@ namespace SceneUtil
     protected:
         static ShadowManager* sInstance;
 
-        bool mEnableShadows;
+        void setupShadowSettings(const Settings::ShadowsCategory& settings, int baseTextureUnit);
+
+        bool mShadowMapsAvailable = false;
 
         osg::ref_ptr<osgShadow::ShadowedScene> mShadowedScene;
         osg::ref_ptr<osgShadow::ShadowSettings> mShadowSettings;
@@ -67,8 +68,8 @@ namespace SceneUtil
         std::array<float, 2> mRegionalPolygonOffset{};
         std::array<float, 2> mDefaultPolygonOffset{};
 
-        unsigned int mOutdoorShadowCastingMask;
-        unsigned int mIndoorShadowCastingMask;
+        unsigned int mOutdoorShadowCastingMask = 0;
+        unsigned int mIndoorShadowCastingMask = 0;
     };
 }
 

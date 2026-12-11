@@ -154,34 +154,6 @@ namespace
         std::vector<osg::BoundingSphere> mBounds;
     };
 
-    class PointLightCaster : public osg::NodeCallback
-    {
-    public:
-        PointLightCaster(osg::Group& scene, osg::StateSet& shadowBin, unsigned int mask)
-            : mScene(&scene)
-            , mShadowBin(&shadowBin)
-            , mMask(mask)
-        {
-        }
-
-        void operator()(osg::Node*, osg::NodeVisitor* visitor) override
-        {
-            auto& cull = static_cast<osgUtil::CullVisitor&>(*visitor);
-            const auto oldMask = cull.getTraversalMask();
-            cull.setTraversalMask(oldMask & mMask);
-            cull.pushStateSet(mShadowBin);
-            // Bypass the light manager and the directional technique for the depth-only pass.
-            mScene->osg::Group::traverse(cull);
-            cull.popStateSet();
-            cull.setTraversalMask(oldMask);
-        }
-
-    private:
-        osg::observer_ptr<osg::Group> mScene;
-        osg::ref_ptr<osg::StateSet> mShadowBin;
-        unsigned int mMask;
-    };
-
     class CarriedLightShadowCamera : public osg::Camera
     {
     public:
@@ -216,6 +188,36 @@ namespace
 
 namespace SceneUtil
 {
+    class PointLightShadows::Caster : public osg::NodeCallback
+    {
+    public:
+        Caster(osg::Group& scene, osg::StateSet& shadowBin, unsigned int mask)
+            : mScene(&scene)
+            , mShadowBin(&shadowBin)
+            , mMask(mask)
+        {
+        }
+
+        void setMask(unsigned int mask) { mMask = mask; }
+
+        void operator()(osg::Node*, osg::NodeVisitor* visitor) override
+        {
+            auto& cull = static_cast<osgUtil::CullVisitor&>(*visitor);
+            const auto oldMask = cull.getTraversalMask();
+            cull.setTraversalMask(oldMask & mMask);
+            cull.pushStateSet(mShadowBin);
+            // Bypass the light manager and the directional technique for the depth-only pass.
+            mScene->osg::Group::traverse(cull);
+            cull.popStateSet();
+            cull.setTraversalMask(oldMask);
+        }
+
+    private:
+        osg::observer_ptr<osg::Group> mScene;
+        osg::ref_ptr<osg::StateSet> mShadowBin;
+        unsigned int mMask;
+    };
+
     void PointLightShadows::markCarriedLight(LightSource& light, osg::Group& attachment)
     {
         // Rank by the record's brightness. The controller still animates the visible flame every frame.
@@ -224,11 +226,9 @@ namespace SceneUtil
     }
 
     PointLightShadows::PointLightShadows(osg::Group& scene, MWShadowTechnique& shadowTechnique,
-        unsigned int staticCasterMask, unsigned int dynamicCasterMask, unsigned int playerCasterMask,
-        unsigned int focusCasterMask, int textureUnit, int maxArrayLayers, bool highResolutionFocus,
+        unsigned int playerCasterMask, int textureUnit, int maxArrayLayers, bool highResolutionFocus,
         const Settings::ShadowsCategory& settings)
         : mPlayerCasterMask(playerCasterMask)
-        , mFocusCasterMask(focusCasterMask)
         , mTextureUnit(textureUnit)
         , mDistance(settings.mPointLightShadowDistance)
         , mBias(settings.mPointLightShadowBias)
@@ -251,7 +251,7 @@ namespace SceneUtil
             return depth;
         };
         const auto createCamera = [&](std::string name, osg::Texture2DArray* depth, int layer, int resolution,
-                                      PointLightCaster* callback, bool carried = false) {
+                                      Caster* callback, bool carried = false) {
             osg::ref_ptr<osg::Camera> camera = carried ? new CarriedLightShadowCamera : new osg::Camera;
             camera->setName(std::move(name));
             camera->setReferenceFrame(osg::Camera::ABSOLUTE_RF_INHERIT_VIEWPOINT);
@@ -270,15 +270,14 @@ namespace SceneUtil
             camera->attach(osg::Camera::DEPTH_BUFFER, depth, 0, layer);
             return camera;
         };
-        const auto createLayer = [&](Layer& layer, int slotCount, int resolution, unsigned int casterMask,
-                                     unsigned int additionalPlayerMask, int slotOffset = 0) {
+        const auto createLayer = [&](Layer& layer, int slotCount, int resolution, int slotOffset = 0) {
             layer.mSlots.resize(slotCount);
 
             const bool carried = &layer == &mCarried;
-            osg::ref_ptr<PointLightCaster> callback = new PointLightCaster(scene, *shadowBin, casterMask);
-            osg::ref_ptr<PointLightCaster> playerCallback;
-            if (additionalPlayerMask)
-                playerCallback = new PointLightCaster(scene, *shadowBin, additionalPlayerMask);
+            layer.mCaster = new Caster(scene, *shadowBin, 0);
+            osg::ref_ptr<Caster> playerCallback;
+            if (&layer == &mDynamic)
+                playerCallback = new Caster(scene, *shadowBin, mPlayerCasterMask);
             for (unsigned int slot = 0; slot < layer.mSlots.size(); ++slot)
             {
                 const bool playerOnly = slot == sPlayerShadowSlot && playerCallback;
@@ -288,7 +287,7 @@ namespace SceneUtil
                     for (unsigned int face = 0; face < faceCount; ++face)
                         cameras[face] = createCamera("Point light shadow face " + std::to_string(face), layer.mDepth,
                             6 * (slotOffset + slot) + face, resolution,
-                            playerOnly ? playerCallback.get() : callback.get(), carried);
+                            playerOnly ? playerCallback.get() : layer.mCaster.get(), carried);
                 }
             }
         };
@@ -302,18 +301,39 @@ namespace SceneUtil
         mStatic.mDepth = createDepth(staticResolution, 6 * staticSlots);
         mDynamic.mDepth = createDepth(resolution, DynamicArrayLayers);
         mCarried.mDepth = mDynamic.mDepth;
-        createLayer(mStatic, staticSlots, staticResolution, staticCasterMask, 0);
-        createLayer(mDynamic, DynamicSlots, resolution, dynamicCasterMask, mPlayerCasterMask);
-        createLayer(mCarried, CarriedSlots, resolution, staticCasterMask | dynamicCasterMask, 0, DynamicSlots);
+        createLayer(mStatic, staticSlots, staticResolution);
+        createLayer(mDynamic, DynamicSlots, resolution);
+        createLayer(mCarried, CarriedSlots, resolution, DynamicSlots);
         if (highResolutionFocus)
         {
             const int focusResolution = std::min(3 * resolution, 2048);
             mFocusedDepth = createDepth(focusResolution, DynamicSlots - 1);
-            osg::ref_ptr<PointLightCaster> callback = new PointLightCaster(scene, *shadowBin, dynamicCasterMask);
             for (int slot = 1; slot < DynamicSlots; ++slot)
                 for (auto& camera : mDynamic.mSlots[slot].mFocusedCameras)
-                    camera = createCamera("Focused point light shadow", mFocusedDepth, slot - 1, focusResolution, callback);
+                    camera = createCamera(
+                        "Focused point light shadow", mFocusedDepth, slot - 1, focusResolution, mDynamic.mCaster.get());
         }
+    }
+
+    PointLightShadows::~PointLightShadows() = default;
+
+    void PointLightShadows::setCasterMasks(
+        unsigned int staticMask, unsigned int dynamicMask, unsigned int focusMask, bool player)
+    {
+        mStatic.mCaster->setMask(staticMask);
+        mDynamic.mCaster->setMask(dynamicMask);
+        mCarried.mCaster->setMask(staticMask | dynamicMask);
+        mFocusCasterMask = focusMask;
+        mPlayerShadows = player;
+
+        // A cached map may still contain casters that the user just switched off.
+        for (auto* layer : { &mStatic, &mDynamic, &mCarried })
+            for (auto& slot : layer->mSlots)
+            {
+                slot.mHasDepth = false;
+                slot.mLastUpdate = -1.0;
+                slot.mFocusedProjection.reset();
+            }
     }
 
     void PointLightShadows::cull(LightManager& scene, osgUtil::CullVisitor& visitor, osg::StateSet& receiver,
@@ -342,7 +362,7 @@ namespace SceneUtil
             bool mCarried;
         };
         osg::BoundingSphere player;
-        for (unsigned int child = 0; child < scene.getNumChildren(); ++child)
+        for (unsigned int child = 0; mPlayerShadows && child < scene.getNumChildren(); ++child)
         {
             const auto* node = scene.getChild(child);
             if (node->getNodeMask() == mPlayerCasterMask)

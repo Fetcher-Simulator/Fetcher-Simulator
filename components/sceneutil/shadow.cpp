@@ -28,29 +28,13 @@ namespace SceneUtil
             throw std::logic_error("No ShadowManager exists yet");
     }
 
-    void ShadowManager::setupShadowSettings(
-        const Settings::ShadowsCategory& settings, Shader::ShaderManager& shaderManager)
+    void ShadowManager::setupShadowSettings(const Settings::ShadowsCategory& settings, int baseTextureUnit)
     {
-        mEnableShadows = settings.mEnableShadows;
-
-        if (!mEnableShadows)
-        {
-            mShadowTechnique->disableShadows();
-            return;
-        }
-
-        mShadowTechnique->enableShadows();
-
         mShadowSettings->setLightNum(0);
         mShadowSettings->setReceivesShadowTraversalMask(~0u);
 
-        const int numberOfShadowMapsPerLight = settings.mNumberOfShadowMaps;
-
-        mShadowSettings->setNumShadowMapsPerLight(numberOfShadowMapsPerLight);
-        mShadowTechnique->setPlayerShadowFocus(settings.mPlayerShadows && numberOfShadowMapsPerLight >= 4
-            && !Stereo::getStereo());
-        mShadowSettings->setBaseShadowTextureUnit(shaderManager.reserveGlobalTextureUnits(
-            Shader::ShaderManager::Slot::ShadowMaps, numberOfShadowMapsPerLight));
+        mShadowSettings->setNumShadowMapsPerLight(settings.mNumberOfShadowMaps);
+        mShadowSettings->setBaseShadowTextureUnit(baseTextureUnit);
 
         const float maximumShadowMapDistance = settings.mMaximumShadowMapDistance;
         if (maximumShadowMapDistance > 0)
@@ -155,7 +139,7 @@ namespace SceneUtil
 
     void ShadowManager::disableShadowsForStateSet(osg::StateSet& stateset) const
     {
-        if (!mEnableShadows)
+        if (!mShadowMapsAvailable)
             return;
 
         osg::ref_ptr<osg::Image> fakeShadowMapImage = new osg::Image();
@@ -177,15 +161,15 @@ namespace SceneUtil
         }
         stateset.addUniform(new osg::Uniform("maximumShadowMapDistance", 0.00001f));
         stateset.addUniform(new osg::Uniform("shadowFadeStart", 0.0f));
+        stateset.addUniform(new osg::Uniform("omw_DirectionalShadowsActive", false),
+            osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE | osg::StateAttribute::PROTECTED);
     }
 
     ShadowManager::ShadowManager(osg::ref_ptr<osg::Group> sceneRoot, osg::ref_ptr<osg::Group> rootNode,
-        unsigned int outdoorShadowCastingMask, unsigned int indoorShadowCastingMask, unsigned int worldMask,
-        const Settings::ShadowsCategory& settings, Shader::ShaderManager& shaderManager)
+        unsigned int worldMask, const Settings::ShadowsCategory& settings,
+        Shader::ShaderManager& shaderManager, int otherTextureUnits)
         : mShadowedScene(new osgShadow::ShadowedScene)
         , mShadowTechnique(new MWShadowTechnique)
-        , mOutdoorShadowCastingMask(outdoorShadowCastingMask)
-        , mIndoorShadowCastingMask(indoorShadowCastingMask)
     {
         if (sInstance)
             throw std::logic_error("A ShadowManager already exists");
@@ -200,9 +184,13 @@ namespace SceneUtil
         mShadowedScene->setNodeMask(sceneRoot->getNodeMask());
 
         mShadowSettings = mShadowedScene->getShadowSettings();
-        setupShadowSettings(settings, shaderManager);
-        if (mEnableShadows)
+        const int count = settings.mNumberOfShadowMaps;
+        // Keep texture bindings stable for the main scene, reflections and previews across live toggles.
+        mShadowMapsAvailable = shaderManager.getAvailableTextureUnits() > count + otherTextureUnits;
+        if (mShadowMapsAvailable)
         {
+            setupShadowSettings(settings, shaderManager.reserveGlobalTextureUnits(
+                Shader::ShaderManager::Slot::ShadowMaps, count));
             osg::ref_ptr<osg::StateSet> unshadowed = new osg::StateSet;
             disableShadowsForStateSet(*unshadowed);
             mShadowTechnique->setUnshadowedState(unshadowed);
@@ -211,7 +199,7 @@ namespace SceneUtil
         mShadowTechnique->setupCastingShader(shaderManager);
         mShadowTechnique->setWorldMask(worldMask);
 
-        setSceneMode(true, true);
+        setSceneMode(true, false);
 
         sInstance = this;
     }
@@ -224,7 +212,7 @@ namespace SceneUtil
 
     Shader::ShaderManager::DefineMap ShadowManager::getShadowDefines(const Settings::ShadowsCategory& settings) const
     {
-        if (!mEnableShadows)
+        if (!mShadowMapsAvailable)
             return getShadowsDisabledDefines();
 
         Shader::ShaderManager::DefineMap definesWithShadows;
@@ -273,10 +261,18 @@ namespace SceneUtil
         return definesWithoutShadows;
     }
 
+    void ShadowManager::setCasterMasks(unsigned int outdoor, unsigned int indoor, bool playerShadows)
+    {
+        mOutdoorShadowCastingMask = outdoor;
+        mIndoorShadowCastingMask = indoor;
+        mShadowTechnique->setPlayerShadowFocus(mShadowMapsAvailable && playerShadows
+            && mShadowSettings->getNumShadowMapsPerLight() >= 4 && !Stereo::getStereo());
+    }
+
     void ShadowManager::setSceneMode(bool outdoors, bool enabled)
     {
         mShadowSettings->setCastsShadowTraversalMask(outdoors ? mOutdoorShadowCastingMask : mIndoorShadowCastingMask);
-        if (mEnableShadows && enabled)
+        if (mShadowMapsAvailable && enabled)
             mShadowTechnique->enableShadows();
         else
             mShadowTechnique->disableShadows();

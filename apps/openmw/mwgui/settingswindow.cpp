@@ -682,9 +682,6 @@ namespace MWGui
         {
             Settings::get<bool>(getSettingCategory(sender), getSettingName(sender)).set(newState);
             apply();
-            if (sender->getUserString("SettingRequiresRestart") == "true")
-                MWBase::Environment::get().getWindowManager()->interactiveMessageBox(
-                    "#{OMWEngine:ChangeRequiresRestart}", { "#{Interface:OK}" }, true);
             return;
         }
     }

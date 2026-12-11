@@ -995,6 +995,18 @@ void MWShadowTechnique::disableShadows()
     _enableShadows = false;
 }
 
+void MWShadowTechnique::setPlayerShadowFocus(bool enabled)
+{
+    if (mPlayerShadowFocus == enabled)
+        return;
+
+    mPlayerShadowFocus = enabled;
+    // The first map changes size when it switches between the player and the world.
+    std::lock_guard<std::mutex> lock(_viewDependentDataMapMutex);
+    _viewDependentDataMap.clear();
+    dirty();
+}
+
 void SceneUtil::MWShadowTechnique::enableDebugHUD()
 {
     _debugHud = new DebugHUD(getShadowedScene()->getShadowSettings()->getNumShadowMapsPerLight());
@@ -1895,6 +1907,7 @@ void MWShadowTechnique::createShaders()
     osg::ref_ptr<osg::Uniform> firstShadowMapTexelSize = new osg::Uniform(
         "firstShadowMapTexelSize", osg::Vec2f(1.f / firstMapSize.x(), 1.f / firstMapSize.y()));
     osg::ref_ptr<osg::Uniform> playerShadowFocus = new osg::Uniform("playerShadowFocus", mPlayerShadowFocus);
+    osg::ref_ptr<osg::Uniform> shadowsActive = new osg::Uniform("omw_DirectionalShadowsActive", true);
 
     for (auto& perFrameUniformList : _uniforms)
     {
@@ -1906,6 +1919,7 @@ void MWShadowTechnique::createShaders()
         perFrameUniformList.push_back(shadowMapTexelSize);
         perFrameUniformList.push_back(firstShadowMapTexelSize);
         perFrameUniformList.push_back(playerShadowFocus);
+        perFrameUniformList.push_back(shadowsActive);
     }
 
     for(unsigned int sm_i=0; sm_i<settings->getNumShadowMapsPerLight(); ++sm_i)

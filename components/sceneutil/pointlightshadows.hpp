@@ -40,9 +40,12 @@ namespace SceneUtil
             All,
         };
 
-        PointLightShadows(osg::Group& scene, MWShadowTechnique& shadowTechnique, unsigned int staticCasterMask,
-            unsigned int dynamicCasterMask, unsigned int playerCasterMask, unsigned int focusCasterMask,
+        PointLightShadows(osg::Group& scene, MWShadowTechnique& shadowTechnique, unsigned int playerCasterMask,
             int textureUnit, int maxArrayLayers, bool highResolutionFocus, const Settings::ShadowsCategory& settings);
+        ~PointLightShadows() override;
+
+        // The renderer calls this with its draw and cull threads stopped.
+        void setCasterMasks(unsigned int staticMask, unsigned int dynamicMask, unsigned int focusMask, bool player);
 
         void invalidateStaticGeometry() { mStaticRevision.fetch_add(1, std::memory_order_relaxed); }
         void setMode(Mode mode) { mMode.store(mode, std::memory_order_relaxed); }
@@ -52,6 +55,8 @@ namespace SceneUtil
             const osg::RefMatrix* view, std::size_t frame, std::vector<PointLight>& lights);
 
     private:
+        class Caster;
+
         struct Slot
         {
             std::array<std::array<osg::ref_ptr<osg::Camera>, 6>, 2> mCameras;
@@ -68,6 +73,7 @@ namespace SceneUtil
 
         struct Layer
         {
+            osg::ref_ptr<Caster> mCaster;
             osg::ref_ptr<osg::Texture2DArray> mDepth;
             std::vector<Slot> mSlots;
         };
@@ -80,7 +86,8 @@ namespace SceneUtil
         std::atomic<Mode> mMode{ Mode::Disabled };
         double mLastFrameTime = -1.0;
         unsigned int mPlayerCasterMask;
-        unsigned int mFocusCasterMask;
+        unsigned int mFocusCasterMask = 0;
+        bool mPlayerShadows = false;
         int mTextureUnit;
         float mDistance;
         float mBias;
