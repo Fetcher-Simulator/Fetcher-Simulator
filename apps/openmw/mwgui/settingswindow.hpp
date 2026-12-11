@@ -53,6 +53,7 @@ namespace MWGui
         MyGUI::Button* mClusteredLightingButton;
         MyGUI::Widget* mClassicFalloffWidget;
         MyGUI::Button* mLightsResetButton;
+        MyGUI::Button* mShadowsResetButton;
         MyGUI::Widget* mMinimumBrightnessText;
         MyGUI::Widget* mMinimumBrightnessScroll;
 
@@ -93,6 +94,7 @@ namespace MWGui
         void onWaterRainRippleDetailChanged(MyGUI::ComboBox* sender, size_t pos);
 
         void onLightsResetButtonClicked(MyGUI::Widget* sender);
+        void onShadowsResetButtonClicked(MyGUI::Widget* sender);
         void onMaxLightsChanged(MyGUI::ComboBox* sender, size_t pos);
 
         void onPrimaryLanguageChanged(MyGUI::ComboBox* sender, size_t pos) { onLanguageChanged(0, sender, pos); }

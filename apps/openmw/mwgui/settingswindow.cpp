@@ -266,6 +266,7 @@ namespace MWGui
         getWidget(mWindowModeHint, "WindowModeHint");
         getWidget(mClusteredLightingButton, "ClusteredLightingButton");
         getWidget(mLightsResetButton, "LightsResetButton");
+        getWidget(mShadowsResetButton, "ShadowsResetButton");
         getWidget(mMaxLights, "MaxLights");
         getWidget(mScriptFilter, "ScriptFilter");
         getWidget(mScriptList, "ScriptList");
@@ -311,6 +312,8 @@ namespace MWGui
 
         mLightsResetButton->eventMouseButtonClick
             += MyGUI::newDelegate(this, &SettingsWindow::onLightsResetButtonClicked);
+        mShadowsResetButton->eventMouseButtonClick
+            += MyGUI::newDelegate(this, &SettingsWindow::onShadowsResetButtonClicked);
         mMaxLights->eventComboChangePosition += MyGUI::newDelegate(this, &SettingsWindow::onMaxLightsChanged);
 
         mWindowModeList->eventComboChangePosition += MyGUI::newDelegate(this, &SettingsWindow::onWindowModeChanged);
@@ -628,12 +631,32 @@ namespace MWGui
         Settings::shaders().mMinimumInteriorBrightness.reset();
         Settings::shaders().mMaxLights.reset();
         Settings::shaders().mClusteredLighting.reset();
-        Settings::shadows().mShadowsInInteriors.reset();
-        Settings::shadows().mShadowsInExteriors.reset();
-        Settings::shadows().mShadowsInQuasiExteriors.reset();
-        Settings::shadows().mHeldLightShadowsOnlyIndoors.reset();
 
         updateMaxLightsComboBox(mMaxLights);
+
+        apply();
+        configureWidgets(mMainWidget, false);
+    }
+
+    void SettingsWindow::onShadowsResetButtonClicked(MyGUI::Widget* /*sender*/)
+    {
+        const auto windows = MWBase::Environment::get().getWindowManager();
+        windows->interactiveMessageBox("#{OMWEngine:ShadowsResetToDefaults}", { "#{Interface:Yes}", "#{Interface:No}" },
+            true);
+        if (windows->readPressedButton() != 0)
+            return;
+
+        auto& shadows = Settings::shadows();
+        shadows.mEnableShadows.reset();
+        shadows.mEnablePointLightShadows.reset();
+        shadows.mPlayerShadows.reset();
+        shadows.mActorShadows.reset();
+        shadows.mObjectShadows.reset();
+        shadows.mTerrainShadows.reset();
+        shadows.mShadowsInInteriors.reset();
+        shadows.mShadowsInExteriors.reset();
+        shadows.mShadowsInQuasiExteriors.reset();
+        shadows.mHeldLightShadowsOnlyIndoors.reset();
 
         apply();
         configureWidgets(mMainWidget, false);
@@ -659,6 +682,9 @@ namespace MWGui
         {
             Settings::get<bool>(getSettingCategory(sender), getSettingName(sender)).set(newState);
             apply();
+            if (sender->getUserString("SettingRequiresRestart") == "true")
+                MWBase::Environment::get().getWindowManager()->interactiveMessageBox(
+                    "#{OMWEngine:ChangeRequiresRestart}", { "#{Interface:OK}" }, true);
             return;
         }
     }
