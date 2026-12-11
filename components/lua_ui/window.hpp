@@ -22,6 +22,7 @@ namespace LuaUi
         std::map<MyGUI::Widget*, WidgetExtension*> mActionWidgets;
         MyGUI::IntPoint mPreviousMouse;
         MyGUI::IntCoord mChangeScale;
+        MyGUI::IntSize mMinimumSize;
 
         MyGUI::IntCoord mMoveResize;
 

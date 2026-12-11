@@ -40,7 +40,13 @@ local function clamp(value, minimum, maximum)
 end
 
 local function button(caption, x, y, width, fn)
-    local layout = Style.button(caption, x, y, width, 30)
+    local height = 30
+    local layout = Style.button(caption, x, y, width, height)
+    local label = layout.content[1].props
+    label.position = v(6, 4)
+    label.size = v(width - 12, height - 8)
+    label.autoSize = false
+    label.textAlignV = ui.ALIGNMENT.Center
     layout.events = {mouseClick = callback(function()
         Style.playClick()
         fn()
@@ -197,10 +203,25 @@ end
 
 function Panel:draw()
     -- Updating the root during a native drag resets the captured window geometry.
+    -- Relative positions and sizes keep its existing contents fitted during the drag.
     if self.windowDrag then return end
     local w, h = self.width, self.height
-    local mapsWidth = w - 32
-    local maps = button(self.labels[self.map], 16, 40, mapsWidth, function()
+    local maps = Style.frame(16, 40, -32, 30, false)
+    local fillWidth = v(1, 0)
+    maps.props.relativeSize = fillWidth
+    for _, part in ipairs(maps.content) do
+        part.props.size, part.props.relativeSize = v(0, 0), v(1, 1)
+    end
+    local mapLabel = Style.label(self.labels[self.map], 6, 4, -38, 16)
+    mapLabel.props.size = v(-38, 22)
+    mapLabel.props.relativeSize = fillWidth
+    mapLabel.props.autoSize = false
+    mapLabel.props.textAlignV = ui.ALIGNMENT.Center
+    maps.content[#maps.content + 1] = mapLabel
+    maps.content[#maps.content + 1] = {type = ui.TYPE.Image,
+        props = {position = v(-24, 9), relativePosition = fillWidth, size = v(12, 12), resource = downArrow}}
+    maps.events = {mouseClick = callback(function()
+        Style.playClick()
         if self.dropdown then Dropdown.close(self); return end
         Dropdown.open(self, self.maps, self.map, function(id)
             if id == self.map then return end
@@ -209,41 +230,45 @@ function Panel:draw()
             self:fetch(true)
             self:draw()
         end, 75)
-    end)
-    local mapText = maps.content[1].props
-    mapText.size, mapText.textAlignH = v(mapsWidth - 38, mapText.size.y), ui.ALIGNMENT.Start
-    maps.content[#maps.content + 1] = {type = ui.TYPE.Image,
-        props = {position = v(mapsWidth - 24, 9), size = v(12, 12), resource = downArrow}}
+    end)}
 
     local scrollable = self:maxOffset() > 0
-    local rowWidth = w - 32 - (scrollable and BAR_WIDTH + 6 or 0)
+    local rowWidth = -32 - (scrollable and BAR_WIDTH + 6 or 0)
     local timeX = 16 + rowWidth - 115
-    local contents = {maps,
-        Style.label('Rank', 21, 87, 65, 15, true),
-        Style.label('Character', 88, 87, timeX - 94, 15, true),
-        Style.label('Best time', timeX, 87, 110, 15, true)}
+    local characterHeader = Style.label('Character', 88, 87, timeX - 94, 15, true)
+    characterHeader.props.relativeSize, characterHeader.props.autoSize = fillWidth, false
+    local timeHeader = Style.label('Best time', timeX, 87, 110, 15, true)
+    timeHeader.props.relativePosition = fillWidth
+    local contents = {maps, Style.label('Rank', 21, 87, 65, 15, true), characterHeader, timeHeader}
+    local standings = {}
 
     local rowCount = self.count and math.min(self:capacity(), self.count - self.offset) or 0
     for i = 1, rowCount do
-        local y = ROW_Y + (i - 1) * ROW_HEIGHT
+        local y = (i - 1) * ROW_HEIGHT
         local index = self.offset + i
         local row = self.cacheOffset and self.rows[index - self.cacheOffset]
         if row then
-            if index % 2 == 1 then contents[#contents + 1] = Style.image(16, y, rowWidth, 24, stripe) end
+            if index % 2 == 1 then
+                local background = Style.image(16, y, rowWidth, 24, stripe)
+                background.props.relativeSize = fillWidth
+                standings[#standings + 1] = background
+            end
             local rank = Style.label(tostring(row.rank), 21, y + 2, 63, 15)
             local name = Style.label(row.name, 88, y + 2, timeX - 94, 15)
             local time = Style.label(row.time, timeX, y + 2, 110, 15)
             local color = row.own and Style.header or Style.normal
             rank.props.textColor, name.props.textColor, time.props.textColor = color, color, color
-            contents[#contents + 1] = rank
-            contents[#contents + 1] = name
-            contents[#contents + 1] = time
+            name.props.relativeSize, name.props.autoSize = fillWidth, false
+            time.props.relativePosition = fillWidth
+            standings[#standings + 1] = rank
+            standings[#standings + 1] = name
+            standings[#standings + 1] = time
         end
     end
 
     if scrollable then
         local thumbTop, thumbHeight, bodyHeight = self:thumb()
-        local x = w - 16 - BAR_WIDTH
+        local x = -16 - BAR_WIDTH
         local press = callback(function(event)
             if event.button ~= 1 then return end
             Dropdown.close(self)
@@ -252,35 +277,50 @@ function Panel:draw()
             self.gesture = {grab = grab}
             self:scrollToPointer(event.position)
         end)
-        local bar = Style.image(x, ROW_Y, BAR_WIDTH, bodyHeight, track)
-        local thumb = Style.filled(x, ROW_Y + thumbTop, BAR_WIDTH, thumbHeight)
+        local bar = Style.image(x, 0, BAR_WIDTH, bodyHeight, track)
+        local thumb = Style.filled(x, thumbTop, BAR_WIDTH, thumbHeight)
+        bar.props.relativePosition, thumb.props.relativePosition = fillWidth, fillWidth
         bar.events, thumb.events = {mousePress = press}, {mousePress = press}
-        contents[#contents + 1] = bar
-        contents[#contents + 1] = thumb
+        standings[#standings + 1] = bar
+        standings[#standings + 1] = thumb
     end
 
+    contents[#contents + 1] = {type = ui.TYPE.Widget, content = ui.content(standings),
+        props = {position = v(0, ROW_Y), size = v(0, -ROW_Y - 91), relativeSize = v(1, 1)}}
     local status = self.error or (self.wanted and 'Loading standings…')
         or (self.personal and ('Your best  ' .. self.personal.time .. '   Rank ' .. self.personal.rank))
         or (self.count == 0 and 'No recorded runs yet.' or 'No personal best yet.')
-    contents[#contents + 1] = Style.label(status, 21, h - 87, w - 42, 15)
+    local statusLabel = Style.label(status, 21, -87, -42, 15)
+    statusLabel.props.relativePosition, statusLabel.props.relativeSize = v(0, 1), fillWidth
+    statusLabel.props.autoSize = false
+    contents[#contents + 1] = statusLabel
     if scrollable then
-        contents[#contents + 1] = Style.label(string.format('%d–%d of %d', self.offset + 1,
-            self.offset + rowCount, self.count), 21, h - 41, w - 240, 15)
+        local rangeLabel = Style.label(string.format('%d–%d of %d', self.offset + 1,
+            self.offset + rowCount, self.count), 21, -41, -240, 15)
+        rangeLabel.props.relativePosition, rangeLabel.props.relativeSize = v(0, 1), fillWidth
+        rangeLabel.props.autoSize = false
+        contents[#contents + 1] = rangeLabel
     end
-    contents[#contents + 1] = button('Refresh', w - 212, h - 47, 87, function()
+    local refreshButton = button('Refresh', -212, -47, 87, function()
         self:fetch(true)
         self:draw()
     end)
-    contents[#contents + 1] = button('Close', w - 113, h - 47, 88, close)
+    local closeButton = button('Close', -113, -47, 88, close)
+    refreshButton.props.relativePosition, closeButton.props.relativePosition = v(1, 1), v(1, 1)
+    contents[#contents + 1] = refreshButton
+    contents[#contents + 1] = closeButton
 
     for _, layout in ipairs(contents) do self:scaleLayout(layout) end
     local position, size = v(self.x, self.y), v(w * self.scale, h * self.scale)
+    local minSize = v(math.min(MIN_W * self.scale, self.screen.x), math.min(MIN_H * self.scale, self.screen.y))
     if self.root then
-        self.root.layout.props.position, self.root.layout.props.size = position, size
+        local props = self.root.layout.props
+        props.position, props.size, props.minSize = position, size, minSize
         self.root.layout.content = ui.content(contents)
         self.root:update()
     else
-        self.root = ui.create{type = ui.TYPE.Window, layer = 'Windows', props = {position = position, size = size},
+        self.root = ui.create{type = ui.TYPE.Window, layer = 'Windows',
+            props = {position = position, size = size, minSize = minSize},
             template = self:windowTemplate(), content = ui.content(contents),
             events = {windowDrag = callback(function(event)
                 Dropdown.close(self)

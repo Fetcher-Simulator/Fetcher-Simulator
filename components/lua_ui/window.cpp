@@ -43,6 +43,7 @@ namespace LuaUi
     {
         if (mCaption)
             mCaption->setCaption(propertyValue("caption", std::string()));
+        mMinimumSize = propertyValue("minSize", MyGUI::IntSize());
         mMoveResize = MyGUI::IntCoord();
         clearForced();
         WidgetExtension::updateProperties();
@@ -51,7 +52,7 @@ namespace LuaUi
     const std::vector<std::string_view>& LuaWindow::allUsedProperties() const
     {
         static std::vector<std::string_view> usedProps = std::invoke([this] {
-            std::vector<std::string_view> props = { "caption" };
+            std::vector<std::string_view> props = { "caption", "minSize" };
             auto baseProps = WidgetExtension::allUsedProperties();
             props.insert(props.end(), baseProps.begin(), baseProps.end());
             return props;
@@ -88,7 +89,20 @@ namespace LuaUi
         change.height *= (top - mPreviousMouse.top);
 
         mMoveResize = mMoveResize + change;
-        forceCoord(mMoveResize);
+        auto rect = mMoveResize;
+        if (mChangeScale.width != 0 && mMinimumSize.width > 0 && rect.width < mMinimumSize.width)
+        {
+            if (mChangeScale.left != 0)
+                rect.left += rect.width - mMinimumSize.width;
+            rect.width = mMinimumSize.width;
+        }
+        if (mChangeScale.height != 0 && mMinimumSize.height > 0 && rect.height < mMinimumSize.height)
+        {
+            if (mChangeScale.top != 0)
+                rect.top += rect.height - mMinimumSize.height;
+            rect.height = mMinimumSize.height;
+        }
+        forceCoord(rect);
         updateCoord();
 
         mPreviousMouse.left = left;
