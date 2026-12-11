@@ -45,6 +45,7 @@ namespace SceneUtil
         MWShadowTechnique& getShadowTechnique() { return *mShadowTechnique; }
 
         Shader::ShaderManager::DefineMap getShadowDefines(const Settings::ShadowsCategory& settings) const;
+        void updateMapSettings(const Settings::ShadowsCategory& settings);
 
         void setCasterMasks(unsigned int outdoor, unsigned int indoor, bool playerShadows);
         void setSceneMode(bool outdoors, bool enabled);

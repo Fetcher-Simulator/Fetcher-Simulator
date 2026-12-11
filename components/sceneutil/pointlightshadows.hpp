@@ -46,6 +46,9 @@ namespace SceneUtil
 
         // The renderer calls this with its draw and cull threads stopped.
         void setCasterMasks(unsigned int staticMask, unsigned int dynamicMask, unsigned int focusMask, bool player);
+        // Returns true if the caster cameras were recreated.
+        bool updateMapSettings(
+            osg::Group& scene, MWShadowTechnique& shadowTechnique, const Settings::ShadowsCategory& settings);
 
         void invalidateStaticGeometry() { mStaticRevision.fetch_add(1, std::memory_order_relaxed); }
         void setMode(Mode mode) { mMode.store(mode, std::memory_order_relaxed); }
@@ -89,7 +92,9 @@ namespace SceneUtil
         unsigned int mFocusCasterMask = 0;
         bool mPlayerShadows = false;
         int mTextureUnit;
-        float mDistance;
+        int mMaxArrayLayers;
+        bool mHighResolutionFocus;
+        float mDistance = 0.f;
         float mBias;
         float mNormalBias;
     };

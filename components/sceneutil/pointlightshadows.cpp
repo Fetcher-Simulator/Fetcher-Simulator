@@ -230,10 +230,30 @@ namespace SceneUtil
         const Settings::ShadowsCategory& settings)
         : mPlayerCasterMask(playerCasterMask)
         , mTextureUnit(textureUnit)
-        , mDistance(settings.mPointLightShadowDistance)
+        , mMaxArrayLayers(maxArrayLayers)
+        , mHighResolutionFocus(highResolutionFocus)
         , mBias(settings.mPointLightShadowBias)
         , mNormalBias(settings.mPointLightShadowNormalBias)
     {
+        updateMapSettings(scene, shadowTechnique, settings);
+    }
+
+    bool PointLightShadows::updateMapSettings(
+        osg::Group& scene, MWShadowTechnique& shadowTechnique, const Settings::ShadowsCategory& settings)
+    {
+        const int resolution = settings.mPointLightShadowResolution;
+        const bool wasUnlimited = mDistance == 0.f;
+        mDistance = settings.mPointLightShadowDistance;
+        const bool unlimited = mDistance == 0.f;
+        if (mDynamic.mDepth && mDynamic.mDepth->getTextureWidth() == resolution && wasUnlimited == unlimited)
+            return false;
+
+        mStatic = {};
+        mDynamic = {};
+        mCarried = {};
+        mFocusedDepth = nullptr;
+        mLastFrameTime = -1.0;
+
         auto caster = shadowTechnique.createPointLightCasterStateSet();
         auto shadowBin = shadowTechnique.getOrCreateShadowsBinStateSet();
         const auto createDepth = [](int resolution, int layers) {
@@ -291,12 +311,10 @@ namespace SceneUtil
                 }
             }
         };
-        const int resolution = settings.mPointLightShadowResolution;
         // Without a distance cutoff, keep more fixtures resident so distant receivers are
         // shadowed before the player reaches them. The larger cache uses at most 192 MiB of depth storage.
-        const bool unlimited = mDistance == 0.f;
         const int staticSlots
-            = std::min(maxArrayLayers / 6, unlimited ? sUnlimitedStaticSlots : sDistanceLimitedStaticSlots);
+            = std::min(mMaxArrayLayers / 6, unlimited ? sUnlimitedStaticSlots : sDistanceLimitedStaticSlots);
         const int staticResolution = std::min(resolution, unlimited ? sUnlimitedStaticResolution : 384);
         mStatic.mDepth = createDepth(staticResolution, 6 * staticSlots);
         mDynamic.mDepth = createDepth(resolution, DynamicArrayLayers);
@@ -304,7 +322,7 @@ namespace SceneUtil
         createLayer(mStatic, staticSlots, staticResolution);
         createLayer(mDynamic, DynamicSlots, resolution);
         createLayer(mCarried, CarriedSlots, resolution, DynamicSlots);
-        if (highResolutionFocus)
+        if (mHighResolutionFocus)
         {
             const int focusResolution = std::min(3 * resolution, 2048);
             mFocusedDepth = createDepth(focusResolution, DynamicSlots - 1);
@@ -313,6 +331,7 @@ namespace SceneUtil
                     camera = createCamera(
                         "Focused point light shadow", mFocusedDepth, slot - 1, focusResolution, mDynamic.mCaster.get());
         }
+        return true;
     }
 
     PointLightShadows::~PointLightShadows() = default;

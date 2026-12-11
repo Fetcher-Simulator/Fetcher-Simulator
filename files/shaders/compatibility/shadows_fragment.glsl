@@ -187,11 +187,8 @@ float unshadowedLightRatio(float distance)
 #if SHADOWS
     if (!omw_DirectionalShadowsActive)
         return 1.0;
-#if @limitShadowMapDistance
-    float fade = clamp((distance - shadowFadeStart) / (maximumShadowMapDistance - shadowFadeStart), 0.0, 1.0);
-#else
-    const float fade = 0.0;
-#endif
+    float fade = clamp((distance - shadowFadeStart) / max(maximumShadowMapDistance - shadowFadeStart, 0.00001),
+        0.0, 1.0);
     float remaining = 1.0;
     float visibility = 0.0;
     @foreach shadow_texture_unit_index @shadow_texture_unit_list
@@ -225,9 +222,7 @@ float unshadowedLightRatio(float distance)
     @endforeach
     if (remaining < 1.0)
         shadowing = visibility / (1.0 - remaining);
-#if @limitShadowMapDistance
     shadowing = mix(shadowing, 1.0, fade);
-#endif
 #endif // SHADOWS
     return shadowing;
 }

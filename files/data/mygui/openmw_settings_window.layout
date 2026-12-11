@@ -821,7 +821,7 @@
                     <Widget type="TabItem">
                         <Property key="Caption" value=" #{OMWEngine:Shadows} "/>
 
-                        <Widget type="VBox" position_real="0 0 1 1" align="Stretch">
+                        <Widget type="VBox" position_real="0 0 0.52 1" align="Stretch">
 
                             <Widget type="HBox" align="Stretch">
                                 <UserString key="HStretch" value="true"/>
@@ -979,6 +979,92 @@
                                     <Property key="Caption" value="#{Interface:Reset}"/>
                                 </Widget>
                                 <Widget type="Spacer"/>
+                            </Widget>
+                        </Widget>
+                        <Widget type="VBox" position_real="0.52 0 0.48 1" align="Stretch">
+                            <Property key="Spacing" value="2"/>
+                            <Widget type="AutoSizedTextBox" skin="SandText">
+                                <Property key="Caption" value="#{OMWEngine:ShadowsDirectionalResolution}"/>
+                                <UserString key="ToolTipType" value="Layout"/>
+                                <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                <UserString key="Caption_Text" value="#{OMWEngine:ShadowsDirectionalResolutionTooltip}"/>
+                            </Widget>
+                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
+                                <UserString key="SettingType" value="ShadowChoice"/>
+                                <UserString key="SettingName" value="shadow map resolution"/>
+                                <UserString key="SettingValueType" value="Integer"/>
+                                <UserString key="SettingChoices" value="512 1024 1536 2048 3072 4096 6144 8192"/>
+                            </Widget>
+
+                            <Widget type="AutoSizedTextBox" skin="SandText">
+                                <Property key="Caption" value="#{OMWEngine:ShadowsMapCount}"/>
+                            </Widget>
+                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
+                                <UserString key="SettingType" value="ShadowChoice"/>
+                                <UserString key="SettingName" value="number of shadow maps"/>
+                                <UserString key="SettingValueType" value="Integer"/>
+                                <UserString key="SettingChoices" value="1 2 3 4 5 6 7 8"/>
+                            </Widget>
+
+                            <Widget type="AutoSizedTextBox" skin="SandText">
+                                <Property key="Caption" value="#{OMWEngine:ShadowsDirectionalDistance}"/>
+                            </Widget>
+                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
+                                <UserString key="SettingType" value="ShadowChoice"/>
+                                <UserString key="SettingName" value="maximum shadow map distance"/>
+                                <UserString key="SettingValueType" value="Float"/>
+                                <UserString key="SettingChoices" value="0 4096 8192 12288 16384 24576 32768 49152 65536 98304 131072"/>
+                                <UserString key="UnlimitedAtZero" value="true"/>
+                            </Widget>
+
+                            <Widget type="AutoSizedTextBox" skin="SandText">
+                                <Property key="Caption" value="#{OMWEngine:ShadowsFadeStart}"/>
+                                <UserString key="ToolTipType" value="Layout"/>
+                                <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                <UserString key="Caption_Text" value="#{OMWEngine:ShadowsFadeStartTooltip}"/>
+                            </Widget>
+                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
+                                <UserString key="SettingType" value="ShadowChoice"/>
+                                <UserString key="SettingName" value="shadow fade start"/>
+                                <UserString key="SettingValueType" value="Float"/>
+                                <UserString key="SettingChoices" value="0 0.25 0.5 0.65 0.75 0.85 0.9 0.95 1"/>
+                            </Widget>
+
+                            <Widget type="AutoSizedTextBox" skin="SandText">
+                                <Property key="Caption" value="#{OMWEngine:ShadowsNearDetail}"/>
+                                <UserString key="ToolTipType" value="Layout"/>
+                                <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                <UserString key="Caption_Text" value="#{OMWEngine:ShadowsNearDetailTooltip}"/>
+                            </Widget>
+                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
+                                <UserString key="SettingType" value="ShadowChoice"/>
+                                <UserString key="SettingName" value="split point uniform logarithmic ratio"/>
+                                <UserString key="SettingValueType" value="Float"/>
+                                <UserString key="SettingChoices" value="0 0.25 0.5 0.65 0.75 0.85 0.9 0.95 1"/>
+                            </Widget>
+
+                            <Widget type="AutoSizedTextBox" skin="SandText">
+                                <Property key="Caption" value="#{OMWEngine:ShadowsPointResolution}"/>
+                                <UserString key="ToolTipType" value="Layout"/>
+                                <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPointResolutionTooltip}"/>
+                            </Widget>
+                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
+                                <UserString key="SettingType" value="ShadowChoice"/>
+                                <UserString key="SettingName" value="point light shadow resolution"/>
+                                <UserString key="SettingValueType" value="Integer"/>
+                                <UserString key="SettingChoices" value="128 256 384 512 768 1024"/>
+                            </Widget>
+
+                            <Widget type="AutoSizedTextBox" skin="SandText">
+                                <Property key="Caption" value="#{OMWEngine:ShadowsPointDistance}"/>
+                            </Widget>
+                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
+                                <UserString key="SettingType" value="ShadowChoice"/>
+                                <UserString key="SettingName" value="point light shadow distance"/>
+                                <UserString key="SettingValueType" value="Float"/>
+                                <UserString key="SettingChoices" value="0 2048 4096 8192 12288 16384 24576 32768 49152 65536"/>
+                                <UserString key="UnlimitedAtZero" value="true"/>
                             </Widget>
                         </Widget>
                     </Widget>

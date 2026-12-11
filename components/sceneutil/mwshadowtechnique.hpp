@@ -86,6 +86,7 @@ namespace SceneUtil {
         virtual void setPolygonOffset(float factor, float units);
 
         virtual void setShadowFadeStart(float shadowFadeStart);
+        void invalidateShadowMaps();
 
         virtual void enableFrontFaceCulling();
 

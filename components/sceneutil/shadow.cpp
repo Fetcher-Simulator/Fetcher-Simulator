@@ -1,7 +1,9 @@
 #include "shadow.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <limits>
 #include <sstream>
 
 #include <osgShadow/ShadowSettings>
@@ -12,6 +14,7 @@
 #include <components/settings/categories/shadows.hpp>
 #include <components/stereo/stereomanager.hpp>
 
+#include "glextensions.hpp"
 #include "mwshadowtechnique.hpp"
 
 namespace SceneUtil
@@ -36,14 +39,6 @@ namespace SceneUtil
         mShadowSettings->setNumShadowMapsPerLight(settings.mNumberOfShadowMaps);
         mShadowSettings->setBaseShadowTextureUnit(baseTextureUnit);
 
-        const float maximumShadowMapDistance = settings.mMaximumShadowMapDistance;
-        if (maximumShadowMapDistance > 0)
-        {
-            const float shadowFadeStart = settings.mShadowFadeStart;
-            mShadowSettings->setMaximumShadowMapDistance(maximumShadowMapDistance);
-            mShadowTechnique->setShadowFadeStart(maximumShadowMapDistance * shadowFadeStart);
-        }
-
         mShadowSettings->setMinimumShadowMapNearFarRatio(settings.mMinimumLispsmNearFarRatio);
 
         const std::string& computeSceneBounds = settings.mComputeSceneBounds;
@@ -52,10 +47,7 @@ namespace SceneUtil
         else if (Misc::StringUtils::ciEqual(computeSceneBounds, "bounds"))
             mShadowSettings->setComputeNearFarModeOverride(osg::CullSettings::COMPUTE_NEAR_FAR_USING_BOUNDING_VOLUMES);
 
-        const short mapres = static_cast<short>(settings.mShadowMapResolution);
-        mShadowSettings->setTextureSize(osg::Vec2s(mapres, mapres));
-
-        mShadowTechnique->setSplitPointUniformLogarithmicRatio(settings.mSplitPointUniformLogarithmicRatio);
+        updateMapSettings(settings);
         mShadowTechnique->setSplitPointDeltaBias(settings.mSplitPointBias);
 
         mRegionalShadowCell.clear();
@@ -123,6 +115,24 @@ namespace SceneUtil
             mShadowTechnique->enableDebugHUD();
         else
             mShadowTechnique->disableDebugHUD();
+    }
+
+    void ShadowManager::updateMapSettings(const Settings::ShadowsCategory& settings)
+    {
+        if (!mShadowMapsAvailable)
+            return;
+
+        const float configuredDistance = settings.mMaximumShadowMapDistance;
+        const float distance = configuredDistance > 0.f ? configuredDistance : std::numeric_limits<float>::max();
+        const float fadeStart = configuredDistance > 0.f ? settings.mShadowFadeStart.get() : 0.5f;
+        mShadowSettings->setMaximumShadowMapDistance(distance);
+        mShadowTechnique->setShadowFadeStart(distance * fadeStart);
+
+        const int maxSize = std::min<int>(getGLExtensions().maxTextureSize, std::numeric_limits<short>::max());
+        const auto mapSize = static_cast<short>(std::clamp(settings.mShadowMapResolution.get(), 1, maxSize));
+        mShadowSettings->setTextureSize(osg::Vec2s(mapSize, mapSize));
+        mShadowTechnique->setSplitPointUniformLogarithmicRatio(settings.mSplitPointUniformLogarithmicRatio);
+        mShadowTechnique->invalidateShadowMaps();
     }
 
     void ShadowManager::setPlayerCell(std::string_view name)
@@ -234,8 +244,7 @@ namespace SceneUtil
         definesWithShadows["disableNormalOffsetShadows"] = settings.mNormalOffsetDistance == 0.0 ? "1" : "0";
 
         definesWithShadows["shadowNormalOffset"] = std::to_string(settings.mNormalOffsetDistance);
-
-        definesWithShadows["limitShadowMapDistance"] = settings.mMaximumShadowMapDistance > 0 ? "1" : "0";
+        definesWithShadows["limitShadowMapDistance"] = "1";
 
         return definesWithShadows;
     }
@@ -255,7 +264,6 @@ namespace SceneUtil
         definesWithoutShadows["disableNormalOffsetShadows"] = "0";
 
         definesWithoutShadows["shadowNormalOffset"] = "0.0";
-
         definesWithoutShadows["limitShadowMapDistance"] = "0";
 
         return definesWithoutShadows;

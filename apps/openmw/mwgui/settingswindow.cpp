@@ -1,6 +1,8 @@
 #include "settingswindow.hpp"
 
 #include <array>
+#include <charconv>
+#include <sstream>
 
 #include <unicode/locid.h>
 
@@ -24,6 +26,7 @@
 #include <components/misc/strings/algorithm.hpp>
 #include <components/resource/resourcesystem.hpp>
 #include <components/resource/scenemanager.hpp>
+#include <components/sceneutil/glextensions.hpp>
 #include <components/sceneutil/lightmanager.hpp>
 #include <components/settings/values.hpp>
 #include <components/vfs/manager.hpp>
@@ -71,6 +74,7 @@ namespace
 
     const std::string_view checkButtonType = "CheckButton";
     const std::string_view sliderType = "Slider";
+    const std::string_view shadowChoiceType = "ShadowChoice";
 
     std::string_view getSettingType(MyGUI::Widget* widget)
     {
@@ -115,6 +119,46 @@ namespace
             box->setIndexSelected((maxLights / increment) - 1);
         else
             box->setIndexSelected(MyGUI::ITEM_NONE);
+    }
+
+    void updateShadowChoice(MyGUI::ComboBox& box)
+    {
+        const auto name = getSettingName(&box);
+        const bool integral = getSettingValueType(&box) == "Integer";
+        const float current = integral ? static_cast<float>(Settings::get<int>("Shadows", name).get())
+                                       : Settings::get<float>("Shadows", name).get();
+        const bool unlimitedAtZero = box.getUserString("UnlimitedAtZero") == "true";
+        const bool resolution = name == "shadow map resolution" || name == "point light shadow resolution";
+        const int textureLimit = resolution && SceneUtil::glExtensionsReady()
+            ? SceneUtil::getGLExtensions().maxTextureSize
+            : 8192;
+        const auto addOption = [&](float value) {
+            std::array<char, 64> buffer;
+            const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value, std::chars_format::fixed);
+            const std::string label = unlimitedAtZero && value == 0.f
+                ? MWBase::Environment::get().getL10nManager()->getMessage("OMWEngine", "ShadowsUnlimited")
+                : std::string(buffer.data(), result.ptr);
+            box.addItem(label, value);
+        };
+
+        box.removeAllItems();
+        std::istringstream choices{ std::string(box.getUserString("SettingChoices")) };
+        choices.imbue(std::locale::classic());
+        size_t selected = MyGUI::ITEM_NONE;
+        for (float value; choices >> value;)
+        {
+            if (resolution && value > textureLimit)
+                continue;
+            if (value == current)
+                selected = box.getItemCount();
+            addOption(value);
+        }
+        if (selected == MyGUI::ITEM_NONE)
+        {
+            selected = box.getItemCount();
+            addOption(current);
+        }
+        box.setIndexSelected(selected);
     }
 
     void updateSliderLabel(MyGUI::ScrollBar* scroller, MyGUI::TextBox* textBox,
@@ -199,6 +243,16 @@ namespace MWGui
                         += MyGUI::newDelegate(this, &SettingsWindow::onSliderChangePosition);
                 if (scroll->getVisible())
                     updateSliderLabel(scroll, getSliderLabel(scroll), argNames, args);
+            }
+            if (type == shadowChoiceType)
+            {
+                auto* box = current->castType<MyGUI::ComboBox>();
+                updateShadowChoice(*box);
+                if (init)
+                {
+                    box->setComboModeDrop(true);
+                    box->eventComboChangePosition += MyGUI::newDelegate(this, &SettingsWindow::onShadowChoiceChanged);
+                }
             }
 
             configureWidgets(current, init);
@@ -657,9 +711,30 @@ namespace MWGui
         shadows.mShadowsInExteriors.reset();
         shadows.mShadowsInQuasiExteriors.reset();
         shadows.mHeldLightShadowsOnlyIndoors.reset();
+        shadows.mShadowMapResolution.reset();
+        shadows.mNumberOfShadowMaps.reset();
+        shadows.mMaximumShadowMapDistance.reset();
+        shadows.mShadowFadeStart.reset();
+        shadows.mSplitPointUniformLogarithmicRatio.reset();
+        shadows.mPointLightShadowResolution.reset();
+        shadows.mPointLightShadowDistance.reset();
 
         apply();
         configureWidgets(mMainWidget, false);
+    }
+
+    void SettingsWindow::onShadowChoiceChanged(MyGUI::ComboBox* sender, size_t pos)
+    {
+        if (pos == MyGUI::ITEM_NONE)
+            return;
+
+        const auto name = getSettingName(sender);
+        const float value = *sender->getItemDataAt<float>(pos);
+        if (getSettingValueType(sender) == "Integer")
+            Settings::get<int>("Shadows", name).set(static_cast<int>(value));
+        else
+            Settings::get<float>("Shadows", name).set(value);
+        apply();
     }
 
     void SettingsWindow::onButtonToggled(MyGUI::Widget* sender)

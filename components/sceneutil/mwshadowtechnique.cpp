@@ -1002,6 +1002,11 @@ void MWShadowTechnique::setPlayerShadowFocus(bool enabled)
 
     mPlayerShadowFocus = enabled;
     // The first map changes size when it switches between the player and the world.
+    invalidateShadowMaps();
+}
+
+void MWShadowTechnique::invalidateShadowMaps()
+{
     std::lock_guard<std::mutex> lock(_viewDependentDataMapMutex);
     _viewDependentDataMap.clear();
     dirty();

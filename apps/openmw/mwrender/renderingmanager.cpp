@@ -1443,6 +1443,8 @@ namespace MWRender
         bool updateProjection = false;
         bool updateShadows = false;
         bool updateCasters = false;
+        bool updateDirectionalMaps = false;
+        bool updatePointMaps = false;
 
         for (Settings::CategorySettingVector::const_iterator it = changed.begin(); it != changed.end(); ++it)
         {
@@ -1529,6 +1531,11 @@ namespace MWRender
                 updateShadows = true;
                 updateCasters |= it->second == "actor shadows" || it->second == "player shadows"
                     || it->second == "object shadows" || it->second == "terrain shadows";
+                updateDirectionalMaps |= it->second == "shadow map resolution"
+                    || it->second == "maximum shadow map distance" || it->second == "shadow fade start"
+                    || it->second == "split point uniform logarithmic ratio";
+                updatePointMaps |= it->second == "point light shadow resolution"
+                    || it->second == "point light shadow distance";
             }
             else if (it->first == "Post Processing" && it->second == "enabled")
             {
@@ -1548,6 +1555,11 @@ namespace MWRender
             const bool threaded = mViewer->areThreadsRunning();
             if (threaded)
                 mViewer->stopThreading();
+            if (updateDirectionalMaps)
+                mShadowManager->updateMapSettings(Settings::shadows());
+            if (updatePointMaps && mPointLightShadows)
+                updateCasters |= mPointLightShadows->updateMapSettings(
+                    *mSceneRoot, mShadowManager->getShadowTechnique(), Settings::shadows());
             if (updateCasters)
                 updateShadowCasters();
             const auto player = MWMechanics::getPlayer();
