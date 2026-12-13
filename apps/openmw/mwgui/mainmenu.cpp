@@ -342,16 +342,10 @@ namespace MWGui
         }
     }
 
-    void MainMenu::onFrame(float dt)
+    void MainMenu::onFrame(float)
     {
         if (mVideo)
             mVideo->commitFrame();
-#ifdef BUILD_MULTIPLAYER
-        if (mCharSelectDialog && mCharSelectDialog->isVisible())
-            mCharSelectDialog->onFrame(dt);
-#else
-        static_cast<void>(dt);
-#endif
     }
 
     bool MainMenu::exit()
