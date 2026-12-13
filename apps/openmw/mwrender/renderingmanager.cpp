@@ -224,6 +224,7 @@ namespace MWRender
         Settings::shaders().mClusteredLighting.set(sceneRoot->getClusteredLighting());
 
         sceneRoot->setLightingMask(Mask_Lighting);
+        sceneRoot->setSortOpaqueByDepth(Settings::shaders().mForcePerPixelLighting);
         mSceneRoot = sceneRoot;
         sceneRoot->setNodeMask(Mask_Scene);
         sceneRoot->setName("Scene Root");
@@ -1495,6 +1496,7 @@ namespace MWRender
 
                 auto defines = mResourceSystem->getSceneManager()->getShaderManager().getGlobalDefines();
                 defines["forcePPL"] = Settings::shaders().mForcePerPixelLighting ? "1" : "0";
+                getLightRoot()->setSortOpaqueByDepth(Settings::shaders().mForcePerPixelLighting);
                 defines["classicFalloff"] = Settings::shaders().mClassicFalloff ? "1" : "0";
                 defines["clamp"] = Settings::shaders().mClampLighting ? "1" : "0";
                 mResourceSystem->getSceneManager()->getShaderManager().setGlobalDefines(defines);

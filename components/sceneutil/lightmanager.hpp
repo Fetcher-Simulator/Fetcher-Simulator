@@ -221,6 +221,8 @@ namespace SceneUtil
         /// the lightingMask for a much faster cull and rendering.
         void setLightingMask(size_t mask);
         size_t getLightingMask() const;
+        void setSortOpaqueByDepth(bool enabled) { mSortOpaqueByDepth = enabled; }
+        bool getSortOpaqueByDepth() const { return mSortOpaqueByDepth; }
         void setPointLightShadows(PointLightShadows* shadows);
         void invalidateStaticPointShadows();
 
@@ -283,6 +285,7 @@ namespace SceneUtil
         std::map<osg::observer_ptr<osg::Camera>, LightSourceViewBoundCollection> mLightsInViewSpace;
 
         size_t mLightingMask;
+        bool mSortOpaqueByDepth = false;
 
         osg::ref_ptr<osg::Light> mSun;
 

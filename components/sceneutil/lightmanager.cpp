@@ -17,6 +17,10 @@
 
 namespace
 {
+    // Dispatch the grid build and light cull in order, before any scene geometry reads their buffers.
+    constexpr int sBuildLightGridBin = -3;
+    constexpr int sCullLightsBin = -2;
+
     void configurePosition(osg::Matrixf& mat, const osg::Vec4& pos)
     {
         mat(0, 0) = pos.x();
@@ -153,6 +157,14 @@ namespace SceneUtil
             return;
         }
 
+        if (cv->getCurrentCamera()->getName() == Constants::SceneCamera)
+        {
+            // Separately binned transparency and effects keep their original order.
+            const auto mode = node->getSortOpaqueByDepth() ? osgUtil::RenderBin::SORT_FRONT_TO_BACK
+                                                          : osgUtil::RenderBin::getDefaultRenderBinSortMode();
+            cv->getCurrentRenderStage()->setSortMode(mode);
+        }
+
         const size_t frame = cv->getTraversalNumber();
         const size_t frameId = frame % 2;
 
@@ -183,6 +195,7 @@ namespace SceneUtil
 
                 clusterNode = new osg::DispatchCompute;
                 clusterNode->setCullingActive(false);
+                clusterNode->getOrCreateStateSet()->setRenderBinDetails(sBuildLightGridBin, "RenderBin");
                 clusterNode->getOrCreateStateSet()->addUniform(
                     new osg::Uniform("inverseProjectionMatrix", osg::Matrixf{}));
                 clusterNode->getOrCreateStateSet()->setAttribute(
@@ -193,6 +206,7 @@ namespace SceneUtil
 
                 cullNode = new osg::DispatchCompute;
                 cullNode->setCullingActive(false);
+                cullNode->getOrCreateStateSet()->setRenderBinDetails(sCullLightsBin, "RenderBin");
                 cullNode->getOrCreateStateSet()->setAttribute(
                     shaderManager.getProgram(nullptr,
                         shaderManager.getShader("core/lighting/cull.comp",
@@ -427,6 +441,7 @@ namespace SceneUtil
         : osg::Group(copy, copyop)
         , mResourceSystem(copy.mResourceSystem)
         , mLightingMask(copy.mLightingMask)
+        , mSortOpaqueByDepth(copy.mSortOpaqueByDepth)
         , mSun(copy.mSun)
         , mClusteredLighting(copy.mClusteredLighting)
         , mPointLightRadiusMultiplier(copy.mPointLightRadiusMultiplier)
