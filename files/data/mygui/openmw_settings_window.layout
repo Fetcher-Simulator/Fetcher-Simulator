@@ -825,250 +825,614 @@
                     <Widget type="TabItem">
                         <Property key="Caption" value=" #{OMWEngine:Shadows} "/>
 
-                        <Widget type="VBox" position_real="0 0 0.52 1" align="Stretch">
+                        <Widget type="TabControl" skin="TabControlInner" position_real="0 0 1 1" align="Stretch">
+                            <Widget type="TabItem">
+                                <Property key="Caption" value=" #{OMWEngine:ShadowsGeneralTab} "/>
+                                <Widget type="VBox" position_real="0 0 1 1" align="Stretch">
+                                    <Property key="Spacing" value="3"/>
+                                    <Property key="Padding" value="5"/>
 
-                            <Widget type="HBox" align="Stretch">
-                                <UserString key="HStretch" value="true"/>
-                                <UserString key="VStretch" value="false"/>
-                                <Widget type="AutoSizedButton" skin="MW_Button">
-                                    <UserString key="SettingCategory" value="Shadows"/>
-                                    <UserString key="SettingName" value="enable shadows"/>
-                                    <UserString key="SettingType" value="CheckButton"/>
-                                </Widget>
-                                <Widget type="AutoSizedTextBox" skin="SandText">
-                                    <Property key="Caption" value="#{OMWEngine:ShadowsEnableDirectional}"/>
-                                </Widget>
-                            </Widget>
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="enable shadows"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsEnableDirectionalTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsEnableDirectional}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsEnableDirectionalTooltip}"/>
+                                        </Widget>
+                                    </Widget>
 
-                            <Widget type="HBox" align="Stretch">
-                                <UserString key="HStretch" value="true"/>
-                                <UserString key="VStretch" value="false"/>
-                                <Widget type="AutoSizedButton" skin="MW_Button">
-                                    <UserString key="SettingCategory" value="Shadows"/>
-                                    <UserString key="SettingName" value="enable point light shadows"/>
-                                    <UserString key="SettingType" value="CheckButton"/>
-                                </Widget>
-                                <Widget type="AutoSizedTextBox" skin="SandText">
-                                    <Property key="Caption" value="#{OMWEngine:ShadowsEnablePointLights}"/>
-                                    <UserString key="ToolTipType" value="Layout"/>
-                                    <UserString key="ToolTipLayout" value="TextToolTip"/>
-                                    <UserString key="Caption_Text" value="#{OMWEngine:ShadowsEnablePointLightsTooltip}"/>
-                                </Widget>
-                            </Widget>
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="enable point light shadows"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsEnablePointLightsTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsEnablePointLights}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsEnablePointLightsTooltip}"/>
+                                        </Widget>
+                                    </Widget>
 
-                            <Widget type="HBox" align="Stretch">
-                                <UserString key="HStretch" value="true"/>
-                                <UserString key="VStretch" value="false"/>
-                                <Widget type="AutoSizedButton" skin="MW_Button">
-                                    <UserString key="SettingCategory" value="Shadows"/>
-                                    <UserString key="SettingName" value="player shadows"/>
-                                    <UserString key="SettingType" value="CheckButton"/>
-                                </Widget>
-                                <Widget type="AutoSizedTextBox" skin="SandText">
-                                    <Property key="Caption" value="#{OMWEngine:ShadowsPlayer}"/>
-                                </Widget>
-                            </Widget>
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="shadows in interiors"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:LightsShadowsInInteriorsTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:LightsShadowsInInteriors}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:LightsShadowsInInteriorsTooltip}"/>
+                                        </Widget>
+                                    </Widget>
 
-                            <Widget type="HBox" align="Stretch">
-                                <UserString key="HStretch" value="true"/>
-                                <UserString key="VStretch" value="false"/>
-                                <Widget type="AutoSizedButton" skin="MW_Button">
-                                    <UserString key="SettingCategory" value="Shadows"/>
-                                    <UserString key="SettingName" value="actor shadows"/>
-                                    <UserString key="SettingType" value="CheckButton"/>
-                                </Widget>
-                                <Widget type="AutoSizedTextBox" skin="SandText">
-                                    <Property key="Caption" value="#{OMWEngine:ShadowsActors}"/>
-                                </Widget>
-                            </Widget>
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="enable indoor shadows"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsIndoorDirectionalTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsIndoorDirectional}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsIndoorDirectionalTooltip}"/>
+                                        </Widget>
+                                    </Widget>
 
-                            <Widget type="HBox" align="Stretch">
-                                <UserString key="HStretch" value="true"/>
-                                <UserString key="VStretch" value="false"/>
-                                <Widget type="AutoSizedButton" skin="MW_Button">
-                                    <UserString key="SettingCategory" value="Shadows"/>
-                                    <UserString key="SettingName" value="object shadows"/>
-                                    <UserString key="SettingType" value="CheckButton"/>
-                                </Widget>
-                                <Widget type="AutoSizedTextBox" skin="SandText">
-                                    <Property key="Caption" value="#{OMWEngine:ShadowsObjects}"/>
-                                </Widget>
-                            </Widget>
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="shadows in exteriors"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:LightsShadowsInExteriorsTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:LightsShadowsInExteriors}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:LightsShadowsInExteriorsTooltip}"/>
+                                        </Widget>
+                                    </Widget>
 
-                            <Widget type="HBox" align="Stretch">
-                                <UserString key="HStretch" value="true"/>
-                                <UserString key="VStretch" value="false"/>
-                                <Widget type="AutoSizedButton" skin="MW_Button">
-                                    <UserString key="SettingCategory" value="Shadows"/>
-                                    <UserString key="SettingName" value="terrain shadows"/>
-                                    <UserString key="SettingType" value="CheckButton"/>
-                                </Widget>
-                                <Widget type="AutoSizedTextBox" skin="SandText">
-                                    <Property key="Caption" value="#{OMWEngine:ShadowsTerrain}"/>
-                                </Widget>
-                            </Widget>
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="shadows in quasi exteriors"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:LightsShadowsInQuasiExteriorsTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:LightsShadowsInQuasiExteriors}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:LightsShadowsInQuasiExteriorsTooltip}"/>
+                                        </Widget>
+                                    </Widget>
 
-                            <!-- Interior Shadows -->
-                            <Widget type="HBox" align="Stretch">
-                                <UserString key="HStretch" value="true"/>
-                                <UserString key="VStretch" value="false"/>
-                                <Widget type="AutoSizedButton" skin="MW_Button">
-                                    <UserString key="SettingCategory" value="Shadows"/>
-                                    <UserString key="SettingName" value="shadows in interiors"/>
-                                    <UserString key="SettingType" value="CheckButton"/>
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="held light shadows only indoors"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:LightsHeldLightShadowsOnlyIndoorsTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:LightsHeldLightShadowsOnlyIndoors}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:LightsHeldLightShadowsOnlyIndoorsTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="player shadows"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPlayerTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsPlayer}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPlayerTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="actor shadows"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsActorsTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsActors}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsActorsTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="object shadows"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsObjectsTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsObjects}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsObjectsTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="terrain shadows"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsTerrainTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsTerrain}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsTerrainTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button" name="ShadowsResetButton">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsResetButton}"/>
+                                        </Widget>
+                                    </Widget>
                                 </Widget>
-                                <Widget type="AutoSizedTextBox" skin="SandText">
-                                    <Property key="Caption" value="#{OMWEngine:LightsShadowsInInteriors}"/>
-                                    <UserString key="ToolTipType" value="Layout"/>
-                                    <UserString key="ToolTipLayout" value="TextToolTip"/>
-                                    <UserString key="Caption_Text" value="#{OMWEngine:LightsShadowsInInteriorsTooltip}"/>
+                            </Widget>
+                            <Widget type="TabItem">
+                                <Property key="Caption" value=" #{OMWEngine:ShadowsQualityTab} "/>
+                                <Widget type="VBox" position_real="0 0 1 1" align="Stretch">
+                                    <Property key="Spacing" value="3"/>
+                                    <Property key="Padding" value="5"/>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowChoice"/>
+                                            <UserString key="SettingName" value="shadow map resolution"/>
+                                            <UserString key="SettingValueType" value="Integer"/>
+                                            <UserString key="SettingChoices" value="512 1024 1536 2048 3072 4096 6144 8192"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsDirectionalResolutionTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsDirectionalResolution}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsDirectionalResolutionTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowChoice"/>
+                                            <UserString key="SettingName" value="number of shadow maps"/>
+                                            <UserString key="SettingValueType" value="Integer"/>
+                                            <UserString key="SettingChoices" value="1 2 3 4 5 6 7 8"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsMapCountTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsMapCount}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsMapCountTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowChoice"/>
+                                            <UserString key="SettingName" value="maximum shadow map distance"/>
+                                            <UserString key="SettingValueType" value="Float"/>
+                                            <UserString key="SettingChoices" value="0 4096 8192 12288 16384 24576 32768 49152 65536 98304 131072"/>
+                                            <UserString key="UnlimitedAtZero" value="true"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsDirectionalDistanceTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsDirectionalDistance}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsDirectionalDistanceTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowChoice"/>
+                                            <UserString key="SettingName" value="shadow fade start"/>
+                                            <UserString key="SettingValueType" value="Float"/>
+                                            <UserString key="SettingChoices" value="0 0.25 0.5 0.65 0.75 0.85 0.9 0.95 1"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsFadeStartTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsFadeStart}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsFadeStartTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowChoice"/>
+                                            <UserString key="SettingName" value="split point uniform logarithmic ratio"/>
+                                            <UserString key="SettingValueType" value="Float"/>
+                                            <UserString key="SettingChoices" value="0 0.25 0.5 0.65 0.75 0.85 0.9 0.95 1"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsNearDetailTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsNearDetail}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsNearDetailTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowChoice"/>
+                                            <UserString key="SettingName" value="point light shadow resolution"/>
+                                            <UserString key="SettingValueType" value="Integer"/>
+                                            <UserString key="SettingChoices" value="128 256 384 512 768 1024 1536 2048"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPointResolutionTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsPointResolution}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPointResolutionTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowChoice"/>
+                                            <UserString key="SettingName" value="point light shadow distance"/>
+                                            <UserString key="SettingValueType" value="Float"/>
+                                            <UserString key="SettingChoices" value="0 2048 4096 8192 12288 16384 24576 32768 49152 65536"/>
+                                            <UserString key="UnlimitedAtZero" value="true"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPointDistanceTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsPointDistance}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPointDistanceTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="EditBox" skin="MW_TextEdit" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowEdit"/>
+                                            <UserString key="SettingName" value="point light shadow bias"/>
+                                            <UserString key="SettingValueType" value="Float"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPointBiasTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsPointBias}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPointBiasTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="EditBox" skin="MW_TextEdit" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowEdit"/>
+                                            <UserString key="SettingName" value="point light shadow normal bias"/>
+                                            <UserString key="SettingValueType" value="Float"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPointNormalBiasTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsPointNormalBias}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPointNormalBiasTooltip}"/>
+                                        </Widget>
+                                    </Widget>
                                 </Widget>
                             </Widget>
+                            <Widget type="TabItem">
+                                <Property key="Caption" value=" #{OMWEngine:ShadowsAdvancedTab} "/>
+                                <Widget type="VBox" position_real="0 0 1 1" align="Stretch">
+                                    <Property key="Spacing" value="3"/>
+                                    <Property key="Padding" value="5"/>
 
-                            <!-- Exterior Shadows -->
-                            <Widget type="HBox" align="Stretch">
-                                <UserString key="HStretch" value="true"/>
-                                <UserString key="VStretch" value="false"/>
-                                <Widget type="AutoSizedButton" skin="MW_Button">
-                                    <UserString key="SettingCategory" value="Shadows"/>
-                                    <UserString key="SettingName" value="shadows in exteriors"/>
-                                    <UserString key="SettingType" value="CheckButton"/>
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="EditBox" skin="MW_TextEdit" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowEdit"/>
+                                            <UserString key="SettingName" value="split point bias"/>
+                                            <UserString key="SettingValueType" value="Float"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsSplitBiasTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsSplitBias}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsSplitBiasTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="EditBox" skin="MW_TextEdit" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowEdit"/>
+                                            <UserString key="SettingName" value="minimum lispsm near far ratio"/>
+                                            <UserString key="SettingValueType" value="Float"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPerspectiveRatioTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsPerspectiveRatio}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPerspectiveRatioTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="EditBox" skin="MW_TextEdit" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowEdit"/>
+                                            <UserString key="SettingName" value="polygon offset factor"/>
+                                            <UserString key="SettingValueType" value="Float"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsOffsetFactorTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsOffsetFactor}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsOffsetFactorTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="EditBox" skin="MW_TextEdit" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowEdit"/>
+                                            <UserString key="SettingName" value="polygon offset units"/>
+                                            <UserString key="SettingValueType" value="Float"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsOffsetUnitsTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsOffsetUnits}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsOffsetUnitsTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="EditBox" skin="MW_TextEdit" position="0 0 112 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowEdit"/>
+                                            <UserString key="SettingName" value="normal offset distance"/>
+                                            <UserString key="SettingValueType" value="Float"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsNormalOffsetTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsNormalOffset}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsNormalOffsetTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 140 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowChoice"/>
+                                            <UserString key="SettingName" value="compute scene bounds"/>
+                                            <UserString key="SettingValueType" value="String"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsSceneBoundsTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsSceneBounds}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsSceneBoundsTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="use front face culling"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsFrontFaceCullingTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsFrontFaceCulling}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsFrontFaceCullingTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsRegionFocus}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsRegionFocusTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="EditBox" skin="MW_TextEdit" position="0 0 300 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowEdit"/>
+                                            <UserString key="SettingName" value="regional shadow focus"/>
+                                            <UserString key="SettingValueType" value="String"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsRegionFocusTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsRegionOffset}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsRegionOffsetTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="EditBox" skin="MW_TextEdit" position="0 0 300 24" align="Left Top">
+                                            <UserString key="SettingType" value="ShadowEdit"/>
+                                            <UserString key="SettingName" value="regional shadow polygon offset"/>
+                                            <UserString key="SettingValueType" value="String"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsRegionOffsetTooltip}"/>
+                                        </Widget>
+                                    </Widget>
                                 </Widget>
-                                <Widget type="AutoSizedTextBox" skin="SandText">
-                                    <Property key="Caption" value="#{OMWEngine:LightsShadowsInExteriors}"/>
-                                    <UserString key="ToolTipType" value="Layout"/>
-                                    <UserString key="ToolTipLayout" value="TextToolTip"/>
-                                    <UserString key="Caption_Text" value="#{OMWEngine:LightsShadowsInExteriorsTooltip}"/>
+                            </Widget>
+                            <Widget type="TabItem">
+                                <Property key="Caption" value=" #{OMWEngine:ShadowsDebugTab} "/>
+                                <Widget type="VBox" position_real="0 0 1 1" align="Stretch">
+                                    <Property key="Spacing" value="3"/>
+                                    <Property key="Padding" value="5"/>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="enable debug hud"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsDebugHudTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsDebugHud}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsDebugHudTooltip}"/>
+                                        </Widget>
+                                    </Widget>
+
+                                    <Widget type="HBox" align="Stretch">
+                                        <UserString key="HStretch" value="true"/>
+                                        <Widget type="AutoSizedButton" skin="MW_Button">
+                                            <UserString key="SettingCategory" value="Shadows"/>
+                                            <UserString key="SettingName" value="enable debug overlay"/>
+                                            <UserString key="SettingType" value="CheckButton"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsDebugOverlayTooltip}"/>
+                                        </Widget>
+                                        <Widget type="AutoSizedTextBox" skin="SandText">
+                                            <Property key="Caption" value="#{OMWEngine:ShadowsDebugOverlay}"/>
+                                            <UserString key="ToolTipType" value="Layout"/>
+                                            <UserString key="ToolTipLayout" value="TextToolTip"/>
+                                            <UserString key="Caption_Text" value="#{OMWEngine:ShadowsDebugOverlayTooltip}"/>
+                                        </Widget>
+                                    </Widget>
                                 </Widget>
-                            </Widget>
-
-                            <!-- Quasi-Exterior Shadows -->
-                            <Widget type="HBox" align="Stretch">
-                                <UserString key="HStretch" value="true"/>
-                                <UserString key="VStretch" value="false"/>
-                                <Widget type="AutoSizedButton" skin="MW_Button">
-                                    <UserString key="SettingCategory" value="Shadows"/>
-                                    <UserString key="SettingName" value="shadows in quasi exteriors"/>
-                                    <UserString key="SettingType" value="CheckButton"/>
-                                </Widget>
-                                <Widget type="AutoSizedTextBox" skin="SandText">
-                                    <Property key="Caption" value="#{OMWEngine:LightsShadowsInQuasiExteriors}"/>
-                                    <UserString key="ToolTipType" value="Layout"/>
-                                    <UserString key="ToolTipLayout" value="TextToolTip"/>
-                                    <UserString key="Caption_Text" value="#{OMWEngine:LightsShadowsInQuasiExteriorsTooltip}"/>
-                                </Widget>
-                            </Widget>
-
-                            <!-- Held-Light Shadows Only Indoors -->
-                            <Widget type="HBox" align="Stretch">
-                                <UserString key="HStretch" value="true"/>
-                                <UserString key="VStretch" value="false"/>
-                                <Widget type="AutoSizedButton" skin="MW_Button">
-                                    <UserString key="SettingCategory" value="Shadows"/>
-                                    <UserString key="SettingName" value="held light shadows only indoors"/>
-                                    <UserString key="SettingType" value="CheckButton"/>
-                                </Widget>
-                                <Widget type="AutoSizedTextBox" skin="SandText">
-                                    <Property key="Caption" value="#{OMWEngine:LightsHeldLightShadowsOnlyIndoors}"/>
-                                    <UserString key="ToolTipType" value="Layout"/>
-                                    <UserString key="ToolTipLayout" value="TextToolTip"/>
-                                    <UserString key="Caption_Text" value="#{OMWEngine:LightsHeldLightShadowsOnlyIndoorsTooltip}"/>
-                                </Widget>
-                            </Widget>
-
-                            <Widget type="HBox" align="Stretch">
-                                <UserString key="HStretch" value="true"/>
-                                <UserString key="VStretch" value="false"/>
-                                <Widget type="AutoSizedButton" skin="MW_Button" name="ShadowsResetButton">
-                                    <Property key="Caption" value="#{Interface:Reset}"/>
-                                </Widget>
-                                <Widget type="Spacer"/>
-                            </Widget>
-                        </Widget>
-                        <Widget type="VBox" position_real="0.52 0 0.48 1" align="Stretch">
-                            <Property key="Spacing" value="2"/>
-                            <Widget type="AutoSizedTextBox" skin="SandText">
-                                <Property key="Caption" value="#{OMWEngine:ShadowsDirectionalResolution}"/>
-                                <UserString key="ToolTipType" value="Layout"/>
-                                <UserString key="ToolTipLayout" value="TextToolTip"/>
-                                <UserString key="Caption_Text" value="#{OMWEngine:ShadowsDirectionalResolutionTooltip}"/>
-                            </Widget>
-                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
-                                <UserString key="SettingType" value="ShadowChoice"/>
-                                <UserString key="SettingName" value="shadow map resolution"/>
-                                <UserString key="SettingValueType" value="Integer"/>
-                                <UserString key="SettingChoices" value="512 1024 1536 2048 3072 4096 6144 8192"/>
-                            </Widget>
-
-                            <Widget type="AutoSizedTextBox" skin="SandText">
-                                <Property key="Caption" value="#{OMWEngine:ShadowsMapCount}"/>
-                            </Widget>
-                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
-                                <UserString key="SettingType" value="ShadowChoice"/>
-                                <UserString key="SettingName" value="number of shadow maps"/>
-                                <UserString key="SettingValueType" value="Integer"/>
-                                <UserString key="SettingChoices" value="1 2 3 4 5 6 7 8"/>
-                            </Widget>
-
-                            <Widget type="AutoSizedTextBox" skin="SandText">
-                                <Property key="Caption" value="#{OMWEngine:ShadowsDirectionalDistance}"/>
-                            </Widget>
-                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
-                                <UserString key="SettingType" value="ShadowChoice"/>
-                                <UserString key="SettingName" value="maximum shadow map distance"/>
-                                <UserString key="SettingValueType" value="Float"/>
-                                <UserString key="SettingChoices" value="0 4096 8192 12288 16384 24576 32768 49152 65536 98304 131072"/>
-                                <UserString key="UnlimitedAtZero" value="true"/>
-                            </Widget>
-
-                            <Widget type="AutoSizedTextBox" skin="SandText">
-                                <Property key="Caption" value="#{OMWEngine:ShadowsFadeStart}"/>
-                                <UserString key="ToolTipType" value="Layout"/>
-                                <UserString key="ToolTipLayout" value="TextToolTip"/>
-                                <UserString key="Caption_Text" value="#{OMWEngine:ShadowsFadeStartTooltip}"/>
-                            </Widget>
-                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
-                                <UserString key="SettingType" value="ShadowChoice"/>
-                                <UserString key="SettingName" value="shadow fade start"/>
-                                <UserString key="SettingValueType" value="Float"/>
-                                <UserString key="SettingChoices" value="0 0.25 0.5 0.65 0.75 0.85 0.9 0.95 1"/>
-                            </Widget>
-
-                            <Widget type="AutoSizedTextBox" skin="SandText">
-                                <Property key="Caption" value="#{OMWEngine:ShadowsNearDetail}"/>
-                                <UserString key="ToolTipType" value="Layout"/>
-                                <UserString key="ToolTipLayout" value="TextToolTip"/>
-                                <UserString key="Caption_Text" value="#{OMWEngine:ShadowsNearDetailTooltip}"/>
-                            </Widget>
-                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
-                                <UserString key="SettingType" value="ShadowChoice"/>
-                                <UserString key="SettingName" value="split point uniform logarithmic ratio"/>
-                                <UserString key="SettingValueType" value="Float"/>
-                                <UserString key="SettingChoices" value="0 0.25 0.5 0.65 0.75 0.85 0.9 0.95 1"/>
-                            </Widget>
-
-                            <Widget type="AutoSizedTextBox" skin="SandText">
-                                <Property key="Caption" value="#{OMWEngine:ShadowsPointResolution}"/>
-                                <UserString key="ToolTipType" value="Layout"/>
-                                <UserString key="ToolTipLayout" value="TextToolTip"/>
-                                <UserString key="Caption_Text" value="#{OMWEngine:ShadowsPointResolutionTooltip}"/>
-                            </Widget>
-                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
-                                <UserString key="SettingType" value="ShadowChoice"/>
-                                <UserString key="SettingName" value="point light shadow resolution"/>
-                                <UserString key="SettingValueType" value="Integer"/>
-                                <UserString key="SettingChoices" value="128 256 384 512 768 1024"/>
-                            </Widget>
-
-                            <Widget type="AutoSizedTextBox" skin="SandText">
-                                <Property key="Caption" value="#{OMWEngine:ShadowsPointDistance}"/>
-                            </Widget>
-                            <Widget type="ComboBox" skin="MW_ComboBox" position="0 0 180 24" align="Left Top">
-                                <UserString key="SettingType" value="ShadowChoice"/>
-                                <UserString key="SettingName" value="point light shadow distance"/>
-                                <UserString key="SettingValueType" value="Float"/>
-                                <UserString key="SettingChoices" value="0 2048 4096 8192 12288 16384 24576 32768 49152 65536"/>
-                                <UserString key="UnlimitedAtZero" value="true"/>
                             </Widget>
                         </Widget>
                     </Widget>
@@ -1102,7 +1466,7 @@
                         </Widget>
                     </Widget>
 
-                    <Widget name="ScriptBox" type="Widget" align="Stretch" name="ScriptBox">
+                    <Widget type="Widget" align="Stretch" name="ScriptBox">
                         <UserString key="HStretch" value="true"/>
                         <UserString key="VStretch" value="true"/>
 

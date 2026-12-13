@@ -33,6 +33,8 @@ namespace SceneUtil
     {
     public:
         static Shader::ShaderManager::DefineMap getShadowsDisabledDefines();
+        static bool isValidRegionalShadowFocus(std::string_view value);
+        static bool isValidRegionalShadowPolygonOffset(std::string_view value);
 
         static const ShadowManager& instance();
 

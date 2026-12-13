@@ -232,8 +232,6 @@ namespace SceneUtil
         , mTextureUnit(textureUnit)
         , mMaxArrayLayers(maxArrayLayers)
         , mHighResolutionFocus(highResolutionFocus)
-        , mBias(settings.mPointLightShadowBias)
-        , mNormalBias(settings.mPointLightShadowNormalBias)
     {
         updateMapSettings(scene, shadowTechnique, settings);
     }
@@ -242,6 +240,8 @@ namespace SceneUtil
         osg::Group& scene, MWShadowTechnique& shadowTechnique, const Settings::ShadowsCategory& settings)
     {
         const int resolution = settings.mPointLightShadowResolution;
+        mBias = settings.mPointLightShadowBias;
+        mNormalBias = settings.mPointLightShadowNormalBias;
         const bool wasUnlimited = mDistance == 0.f;
         mDistance = settings.mPointLightShadowDistance;
         const bool unlimited = mDistance == 0.f;

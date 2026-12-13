@@ -1547,9 +1547,10 @@ namespace MWRender
                     || it->second == "object shadows" || it->second == "terrain shadows";
                 updateDirectionalMaps |= it->second == "shadow map resolution"
                     || it->second == "maximum shadow map distance" || it->second == "shadow fade start"
-                    || it->second == "split point uniform logarithmic ratio";
+                    || it->second == "split point uniform logarithmic ratio" || it->second == "split point bias";
                 updatePointMaps |= it->second == "point light shadow resolution"
-                    || it->second == "point light shadow distance";
+                    || it->second == "point light shadow distance" || it->second == "point light shadow bias"
+                    || it->second == "point light shadow normal bias";
             }
             else if (it->first == "Post Processing" && it->second == "enabled")
             {

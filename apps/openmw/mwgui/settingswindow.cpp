@@ -2,11 +2,13 @@
 
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <sstream>
 
 #include <unicode/locid.h>
 
 #include <MyGUI_ComboBox.h>
+#include <MyGUI_EditBox.h>
 #include <MyGUI_Gui.h>
 #include <MyGUI_LanguageManager.h>
 #include <MyGUI_ScrollBar.h>
@@ -28,6 +30,7 @@
 #include <components/resource/scenemanager.hpp>
 #include <components/sceneutil/glextensions.hpp>
 #include <components/sceneutil/lightmanager.hpp>
+#include <components/sceneutil/shadow.hpp>
 #include <components/settings/values.hpp>
 #include <components/vfs/manager.hpp>
 #include <components/vfs/recursivedirectoryiterator.hpp>
@@ -76,6 +79,7 @@ namespace
     const std::string_view checkButtonType = "CheckButton";
     const std::string_view sliderType = "Slider";
     const std::string_view shadowChoiceType = "ShadowChoice";
+    const std::string_view shadowEditType = "ShadowEdit";
 
     std::string_view getSettingType(MyGUI::Widget* widget)
     {
@@ -125,6 +129,24 @@ namespace
     void updateShadowChoice(MyGUI::ComboBox& box)
     {
         const auto name = getSettingName(&box);
+        if (getSettingValueType(&box) == "String")
+        {
+            const auto& current = Settings::get<std::string>("Shadows", name).get();
+            const auto l10n = MWBase::Environment::get().getL10nManager()->getContext("OMWEngine");
+            constexpr std::pair<std::string_view, std::string_view> choices[]{
+                { "bounds", "ShadowsSceneBoundsFast" }, { "primitives", "ShadowsSceneBoundsPrecise" },
+                { "none", "ShadowsSceneBoundsDefault" },
+            };
+            box.removeAllItems();
+            for (const auto& [value, label] : choices)
+            {
+                const size_t index = box.getItemCount();
+                box.addItem(l10n->formatMessage(label, {}, {}), std::string(value));
+                if (value == current)
+                    box.setIndexSelected(index);
+            }
+            return;
+        }
         const bool integral = getSettingValueType(&box) == "Integer";
         const float current = integral ? static_cast<float>(Settings::get<int>("Shadows", name).get())
                                        : Settings::get<float>("Shadows", name).get();
@@ -160,6 +182,18 @@ namespace
             addOption(current);
         }
         box.setIndexSelected(selected);
+    }
+
+    std::string getShadowEditValue(MyGUI::EditBox& edit)
+    {
+        const auto name = getSettingName(&edit);
+        if (getSettingValueType(&edit) == "String")
+            return Settings::get<std::string>("Shadows", name).get();
+
+        std::array<char, 64> buffer;
+        const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(),
+            Settings::get<float>("Shadows", name).get(), std::chars_format::general);
+        return std::string(buffer.data(), result.ptr);
     }
 
     void updateSliderLabel(MyGUI::ScrollBar* scroller, MyGUI::TextBox* textBox,
@@ -253,6 +287,16 @@ namespace MWGui
                 {
                     box->setComboModeDrop(true);
                     box->eventComboChangePosition += MyGUI::newDelegate(this, &SettingsWindow::onShadowChoiceChanged);
+                }
+            }
+            if (type == shadowEditType)
+            {
+                auto* edit = current->castType<MyGUI::EditBox>();
+                edit->setOnlyText(getShadowEditValue(*edit));
+                if (init)
+                {
+                    edit->eventEditSelectAccept += MyGUI::newDelegate(this, &SettingsWindow::onShadowEditAccepted);
+                    edit->eventKeyLostFocus += MyGUI::newDelegate(this, &SettingsWindow::onShadowEditFocusLost);
                 }
             }
 
@@ -758,6 +802,20 @@ namespace MWGui
         shadows.mSplitPointUniformLogarithmicRatio.reset();
         shadows.mPointLightShadowResolution.reset();
         shadows.mPointLightShadowDistance.reset();
+        shadows.mPointLightShadowBias.reset();
+        shadows.mPointLightShadowNormalBias.reset();
+        shadows.mSplitPointBias.reset();
+        shadows.mRegionalShadowFocus.reset();
+        shadows.mRegionalShadowPolygonOffset.reset();
+        shadows.mEnableDebugHud.reset();
+        shadows.mEnableDebugOverlay.reset();
+        shadows.mComputeSceneBounds.reset();
+        shadows.mMinimumLispsmNearFarRatio.reset();
+        shadows.mPolygonOffsetFactor.reset();
+        shadows.mPolygonOffsetUnits.reset();
+        shadows.mNormalOffsetDistance.reset();
+        shadows.mUseFrontFaceCulling.reset();
+        shadows.mEnableIndoorShadows.reset();
 
         apply();
         configureWidgets(mMainWidget, false);
@@ -769,12 +827,59 @@ namespace MWGui
             return;
 
         const auto name = getSettingName(sender);
-        const float value = *sender->getItemDataAt<float>(pos);
-        if (getSettingValueType(sender) == "Integer")
-            Settings::get<int>("Shadows", name).set(static_cast<int>(value));
+        const auto type = getSettingValueType(sender);
+        if (type == "String")
+            Settings::get<std::string>("Shadows", name).set(*sender->getItemDataAt<std::string>(pos));
         else
-            Settings::get<float>("Shadows", name).set(value);
+        {
+            const float value = *sender->getItemDataAt<float>(pos);
+            if (type == "Integer")
+                Settings::get<int>("Shadows", name).set(static_cast<int>(value));
+            else
+                Settings::get<float>("Shadows", name).set(value);
+        }
         apply();
+    }
+
+    void SettingsWindow::onShadowEditAccepted(MyGUI::EditBox* sender)
+    {
+        const auto name = getSettingName(sender);
+        std::string value = sender->getOnlyText().asUTF8();
+        if (value == getShadowEditValue(*sender))
+            return;
+        Misc::StringUtils::trim(value);
+        std::string_view error;
+        if (getSettingValueType(sender) == "String")
+        {
+            if (name == "regional shadow focus" && !SceneUtil::ShadowManager::isValidRegionalShadowFocus(value))
+                error = "#{OMWEngine:ShadowsInvalidRegionFocus}";
+            else if (name == "regional shadow polygon offset"
+                && !SceneUtil::ShadowManager::isValidRegionalShadowPolygonOffset(value))
+                error = "#{OMWEngine:ShadowsInvalidRegionOffset}";
+            else
+                Settings::get<std::string>("Shadows", name).set(value);
+        }
+        else
+        {
+            float number = 0.f;
+            const char* end = value.data() + value.size();
+            const auto result = std::from_chars(value.data(), end, number);
+            if (result.ec != std::errc{} || result.ptr != end || !std::isfinite(number))
+                error = "#{OMWEngine:ShadowsInvalidNumber}";
+            else
+                Settings::get<float>("Shadows", name).set(number);
+        }
+
+        sender->setOnlyText(getShadowEditValue(*sender));
+        if (error.empty())
+            apply();
+        else
+            MWBase::Environment::get().getWindowManager()->messageBox(error);
+    }
+
+    void SettingsWindow::onShadowEditFocusLost(MyGUI::Widget* sender, MyGUI::Widget* /*next*/)
+    {
+        onShadowEditAccepted(sender->castType<MyGUI::EditBox>());
     }
 
     void SettingsWindow::onButtonToggled(MyGUI::Widget* sender)

@@ -96,6 +96,8 @@ namespace MWGui
         void onLightsResetButtonClicked(MyGUI::Widget* sender);
         void onShadowsResetButtonClicked(MyGUI::Widget* sender);
         void onShadowChoiceChanged(MyGUI::ComboBox* sender, size_t pos);
+        void onShadowEditAccepted(MyGUI::EditBox* sender);
+        void onShadowEditFocusLost(MyGUI::Widget* sender, MyGUI::Widget* next);
         void onMaxLightsChanged(MyGUI::ComboBox* sender, size_t pos);
 
         void onPrimaryLanguageChanged(MyGUI::ComboBox* sender, size_t pos) { onLanguageChanged(0, sender, pos); }

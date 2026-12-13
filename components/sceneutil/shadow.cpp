@@ -17,6 +17,49 @@
 #include "glextensions.hpp"
 #include "mwshadowtechnique.hpp"
 
+namespace
+{
+    bool parseRegionalShadowFocus(
+        const std::string& value, std::string& cell, std::array<osg::BoundingBoxd, 2>& bounds)
+    {
+        if (value.empty())
+            return true;
+
+        std::istringstream input(value);
+        input.imbue(std::locale::classic());
+        input >> std::quoted(cell) >> std::ws;
+        for (auto& box : bounds)
+        {
+            if (!input || input.eof())
+                break;
+            osg::Vec3d min, max;
+            if (!(input >> min.x() >> min.y() >> min.z() >> max.x() >> max.y() >> max.z())
+                || !std::isfinite(min.x()) || !std::isfinite(min.y()) || !std::isfinite(min.z())
+                || !std::isfinite(max.x()) || !std::isfinite(max.y()) || !std::isfinite(max.z()) || min.x() >= max.x()
+                || min.y() >= max.y() || min.z() >= max.z())
+                return false;
+            box.set(min, max);
+            if (!input.eof())
+                input >> std::ws;
+        }
+        return !input.fail() && input.eof() && !cell.empty() && bounds.front().valid();
+    }
+
+    bool parseRegionalShadowPolygonOffset(const std::string& value, std::string& cell, std::array<float, 2>& offset)
+    {
+        if (value.empty())
+            return true;
+
+        std::istringstream input(value);
+        input.imbue(std::locale::classic());
+        if (!(input >> std::quoted(cell) >> offset[0] >> offset[1]))
+            return false;
+        if (!input.eof())
+            input >> std::ws;
+        return !input.fail() && input.eof() && !cell.empty() && std::isfinite(offset[0]) && std::isfinite(offset[1]);
+    }
+}
+
 namespace SceneUtil
 {
     using namespace osgShadow;
@@ -29,6 +72,20 @@ namespace SceneUtil
             return *sInstance;
         else
             throw std::logic_error("No ShadowManager exists yet");
+    }
+
+    bool ShadowManager::isValidRegionalShadowFocus(std::string_view value)
+    {
+        std::string cell;
+        std::array<osg::BoundingBoxd, 2> bounds;
+        return parseRegionalShadowFocus(std::string(value), cell, bounds);
+    }
+
+    bool ShadowManager::isValidRegionalShadowPolygonOffset(std::string_view value)
+    {
+        std::string cell;
+        std::array<float, 2> offset{};
+        return parseRegionalShadowPolygonOffset(std::string(value), cell, offset);
     }
 
     void ShadowManager::setupShadowSettings(const Settings::ShadowsCategory& settings, int baseTextureUnit)
@@ -48,59 +105,24 @@ namespace SceneUtil
             mShadowSettings->setComputeNearFarModeOverride(osg::CullSettings::COMPUTE_NEAR_FAR_USING_BOUNDING_VOLUMES);
 
         updateMapSettings(settings);
-        mShadowTechnique->setSplitPointDeltaBias(settings.mSplitPointBias);
 
         mRegionalShadowCell.clear();
         mRegionalShadowBounds = {};
-        if (const auto& region = settings.mRegionalShadowFocus.get(); !region.empty())
+        if (!parseRegionalShadowFocus(
+                settings.mRegionalShadowFocus.get(), mRegionalShadowCell, mRegionalShadowBounds))
         {
-            std::istringstream input(region);
-            std::string cell;
-            input >> std::quoted(cell) >> std::ws;
-            for (auto& bounds : mRegionalShadowBounds)
-            {
-                if (!input || input.eof())
-                    break;
-                osg::Vec3d min, max;
-                input >> min.x() >> min.y() >> min.z() >> max.x() >> max.y() >> max.z();
-                if (!input || !std::isfinite(min.x()) || !std::isfinite(min.y()) || !std::isfinite(min.z())
-                    || !std::isfinite(max.x()) || !std::isfinite(max.y()) || !std::isfinite(max.z())
-                    || min.x() >= max.x() || min.y() >= max.y() || min.z() >= max.z())
-                {
-                    input.setstate(std::ios::failbit);
-                    break;
-                }
-                bounds.set(min, max);
-                if (!input.eof())
-                    input >> std::ws;
-            }
-            if (!input.fail() && input.eof() && !cell.empty() && mRegionalShadowBounds[0].valid())
-                mRegionalShadowCell = std::move(cell);
-            else
-            {
-                mRegionalShadowBounds = {};
-                Log(Debug::Warning) << "Invalid [Shadows] regional shadow focus";
-            }
+            mRegionalShadowCell.clear();
+            mRegionalShadowBounds = {};
+            Log(Debug::Warning) << "Invalid [Shadows] regional shadow focus";
         }
 
         mDefaultPolygonOffset = { settings.mPolygonOffsetFactor, settings.mPolygonOffsetUnits };
         mRegionalPolygonOffsetCell.clear();
-        const auto& regionOffset = settings.mRegionalShadowPolygonOffset.get();
-        if (!regionOffset.empty())
+        if (!parseRegionalShadowPolygonOffset(
+                settings.mRegionalShadowPolygonOffset.get(), mRegionalPolygonOffsetCell, mRegionalPolygonOffset))
         {
-            std::istringstream input(regionOffset);
-            std::string cell;
-            float factor = 0.f;
-            float units = 0.f;
-            const bool parsed = static_cast<bool>(input >> std::quoted(cell) >> factor >> units);
-            input >> std::ws;
-            if (parsed && input.eof() && !cell.empty() && std::isfinite(factor) && std::isfinite(units))
-            {
-                mRegionalPolygonOffsetCell = std::move(cell);
-                mRegionalPolygonOffset = { factor, units };
-            }
-            else
-                Log(Debug::Warning) << "Invalid [Shadows] regional shadow polygon offset";
+            mRegionalPolygonOffsetCell.clear();
+            Log(Debug::Warning) << "Invalid [Shadows] regional shadow polygon offset";
         }
         mShadowTechnique->setPolygonOffset(mDefaultPolygonOffset[0], mDefaultPolygonOffset[1]);
 
@@ -132,6 +154,7 @@ namespace SceneUtil
         const auto mapSize = static_cast<short>(std::clamp(settings.mShadowMapResolution.get(), 1, maxSize));
         mShadowSettings->setTextureSize(osg::Vec2s(mapSize, mapSize));
         mShadowTechnique->setSplitPointUniformLogarithmicRatio(settings.mSplitPointUniformLogarithmicRatio);
+        mShadowTechnique->setSplitPointDeltaBias(settings.mSplitPointBias);
         mShadowTechnique->invalidateShadowMaps();
     }
 
