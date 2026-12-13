@@ -72,6 +72,7 @@
 
 #include "actorspaths.hpp"
 #include "camera.hpp"
+#include "characterpreview.hpp"
 #include "effectmanager.hpp"
 #include "fogmanager.hpp"
 #include "groundcover.hpp"
@@ -1456,6 +1457,17 @@ namespace MWRender
             else if (it->first == "Video" && (it->second == "resolution x" || it->second == "resolution y"))
             {
                 updateProjection = true;
+            }
+            else if (it->first == "Video" && it->second == "antialiasing" && canChangeAntialiasingLive())
+            {
+                const bool threaded = mViewer->areThreadsRunning();
+                if (threaded)
+                    mViewer->stopThreading();
+                const int samples = supportedAntialiasing(Settings::video().mAntialiasing);
+                mPostProcessor->setAntialiasing(samples);
+                updateCharacterPreviewAntialiasing(*mPostProcessor, static_cast<unsigned int>(samples));
+                if (threaded)
+                    mViewer->startThreading();
             }
             else if (it->first == "Camera" && it->second == "viewing distance")
             {

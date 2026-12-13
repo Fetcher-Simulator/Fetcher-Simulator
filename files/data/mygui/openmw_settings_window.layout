@@ -307,7 +307,11 @@
                     <Property key="ButtonAutoWidth" value="true"/>
                     <Widget type="TabItem">
                         <Property key="Caption" value=" #{OMWEngine:Video} "/>
-                        <Widget type="ListBox" skin="MW_List" position="0 4 195 225" align="Left Top" name="ResolutionList"/>
+                        <Widget type="ListBox" skin="MW_List" position="0 4 195 172" align="Left Top" name="ResolutionList"/>
+                        <Widget type="TextBox" skin="NormalText" position="0 184 195 18" align="Left Top">
+                            <Property key="Caption" value="#{OMWEngine:Antialiasing}"/>
+                        </Widget>
+                        <Widget type="ComboBox" skin="MW_ComboBox" position="0 204 195 24" align="Left Top" name="AntialiasingList"/>
                         <Widget type="TextBox" skin="NormalText" position="207 4 250 18" align="Left Top">
                             <Property key="Caption" value="#{OMWEngine:WindowMode}"/>
                         </Widget>

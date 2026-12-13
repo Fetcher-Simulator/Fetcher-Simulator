@@ -5,8 +5,11 @@
 
 #include <osg/NodeCallback>
 
+#include <span>
+
 namespace osg
 {
+    class GLExtensions;
     class Node;
 }
 
@@ -36,6 +39,10 @@ namespace MWRender
     };
 
     bool shouldAddMSAAIntermediateTarget();
+    bool canChangeAntialiasingLive();
+    void detectAntialiasingLevels(const osg::GLExtensions& extensions);
+    std::span<const int> getAntialiasingLevels();
+    int supportedAntialiasing(int requested);
 }
 
 #endif

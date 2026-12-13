@@ -97,10 +97,7 @@ $settingsLines = @(
     "weapon sheathing = true",
     "",
     "[Lua]",
-    "lua profiler = false",
-    "",
-    "[Video]",
-    "antialiasing = 16"
+    "lua profiler = false"
 )
 $settingsCfg = Join-Path $installPath "settings.cfg"
 Set-Content -LiteralPath $settingsCfg -Encoding ASCII -Value $settingsLines

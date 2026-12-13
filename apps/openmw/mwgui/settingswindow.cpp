@@ -40,6 +40,7 @@
 #include "../mwbase/windowmanager.hpp"
 #include "../mwbase/world.hpp"
 #include "../mwlua/luamanagerimp.hpp"
+#include "../mwrender/util.hpp"
 
 #include "confirmationdialog.hpp"
 #include "weightedsearch.hpp"
@@ -302,6 +303,28 @@ namespace MWGui
         getWidget(mResolutionList, "ResolutionList");
         getWidget(mWindowModeList, "WindowModeList");
         getWidget(mVSyncModeList, "VSyncModeList");
+        MyGUI::ComboBox* antialiasingList;
+        getWidget(antialiasingList, "AntialiasingList");
+        antialiasingList->setComboModeDrop(true);
+        antialiasingList->addItem(MWBase::Environment::get().getL10nManager()->getMessage("Interface", "Off"), 0);
+        const int antialiasing = Settings::video().mAntialiasing;
+        size_t selectedAntialiasing = 0;
+        for (const int samples : MWRender::getAntialiasingLevels())
+        {
+            if (samples == 0)
+                continue;
+            if (samples == antialiasing)
+                selectedAntialiasing = antialiasingList->getItemCount();
+            antialiasingList->addItem(std::to_string(samples) + "x", samples);
+        }
+        if (antialiasing != 0 && selectedAntialiasing == 0)
+        {
+            selectedAntialiasing = antialiasingList->getItemCount();
+            antialiasingList->addItem(std::to_string(antialiasing) + "x", antialiasing);
+        }
+        antialiasingList->setIndexSelected(selectedAntialiasing);
+        antialiasingList->eventComboChangePosition += MyGUI::newDelegate(this, &SettingsWindow::onAntialiasingChanged);
+
         getWidget(mWindowBorderButton, "WindowBorderButton");
         getWidget(mTextureFilteringButton, "TextureFilteringButton");
         getWidget(mControlsBox, "ControlsBox");
@@ -631,6 +654,23 @@ namespace MWGui
 
         Settings::video().mVsyncMode.set(static_cast<SDLUtil::VSyncMode>(sender->getIndexSelected()));
         apply();
+    }
+
+    void SettingsWindow::onAntialiasingChanged(MyGUI::ComboBox* sender, size_t pos)
+    {
+        if (pos == MyGUI::ITEM_NONE)
+            return;
+
+        auto& antialiasing = Settings::video().mAntialiasing;
+        const int samples = *sender->getItemDataAt<int>(pos);
+        if (samples == antialiasing)
+            return;
+        antialiasing.set(samples);
+        if (MWRender::canChangeAntialiasingLive())
+            apply();
+        else if (static_cast<unsigned int>(samples) != MWBase::Environment::get().getMultisampleCount())
+            MWBase::Environment::get().getWindowManager()->interactiveMessageBox(
+                "#{OMWEngine:ChangeRequiresRestart}", { "#{Interface:OK}" }, true);
     }
 
     void SettingsWindow::onWindowModeChanged(MyGUI::ComboBox* sender, size_t pos)

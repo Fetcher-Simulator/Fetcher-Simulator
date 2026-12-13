@@ -78,6 +78,29 @@ namespace SceneUtil
         mDepthBufferInternalFormat = internalFormat;
     }
 
+    bool RTTNode::setSamples(uint32_t samples)
+    {
+        if (samples == mSamples)
+            return false;
+
+        mSamples = samples;
+        for (auto& [visitor, data] : mViewDependentDataMap)
+        {
+            auto& camera = *data->mCamera;
+            auto& attachments = camera.getBufferAttachmentMap();
+            for (auto& [buffer, attachment] : attachments)
+            {
+                attachment._multisampleSamples = samples;
+                attachment._multisampleColorSamples = 0;
+                attachment._internalFormat = buffer == osg::Camera::PACKED_DEPTH_STENCIL_BUFFER
+                    ? mDepthBufferInternalFormat
+                    : mColorBufferInternalFormat;
+            }
+            camera.dirtyAttachmentMap();
+        }
+        return true;
+    }
+
     bool RTTNode::shouldDoPerViewMapping()
     {
         if (mStereoAwareness != StereoAwareness::Aware)

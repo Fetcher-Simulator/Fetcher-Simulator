@@ -28,6 +28,8 @@ namespace MWRender
     class DrawOnceCallback;
     class CharacterPreviewRTTNode;
 
+    void updateCharacterPreviewAntialiasing(osg::Group& parent, unsigned int samples);
+
     class CharacterPreview
     {
     public:

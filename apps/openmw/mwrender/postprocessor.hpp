@@ -131,6 +131,7 @@ namespace MWRender
         const auto& getTechniqueFiles() const { return mTechniqueFiles; }
 
         void resize();
+        void setAntialiasing(int samples);
 
         Status enableTechnique(std::shared_ptr<Fx::Technique> technique, std::optional<int> location = std::nullopt);
 

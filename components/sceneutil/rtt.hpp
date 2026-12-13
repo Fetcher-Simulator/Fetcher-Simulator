@@ -96,6 +96,8 @@ namespace SceneUtil
         const ViewDependentDataMap& getViewDependentDataMap() const { return mViewDependentDataMap; }
 
     protected:
+        // Update existing attachments without replacing the textures used by the GUI. Stop rendering threads first.
+        bool setSamples(uint32_t samples);
         bool shouldDoPerViewMapping();
         bool shouldDoTextureArray();
         bool shouldDoTextureView();

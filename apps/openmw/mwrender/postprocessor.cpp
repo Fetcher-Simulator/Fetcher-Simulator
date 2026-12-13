@@ -122,7 +122,7 @@ namespace MWRender
         , mViewer(viewer)
         , mVFS(vfs)
         , mUsePostProcessing(Settings::postProcessing().mEnabled)
-        , mSamples(Settings::video().mAntialiasing)
+        , mSamples(MWBase::Environment::get().getMultisampleCount())
         , mPingPongCull(new PingPongCull(this))
         , mDistortionCallback(new DistortionCallback)
     {
@@ -246,6 +246,16 @@ namespace MWRender
 
         mDirty = true;
         mDirtyFrameId = !frameId;
+    }
+
+    void PostProcessor::setAntialiasing(int samples)
+    {
+        if (mSamples == samples)
+            return;
+
+        mSamples = samples;
+        resize();
+        Log(Debug::Info) << "Scene MSAA changed to " << mSamples << " samples";
     }
 
     void PostProcessor::populateTechniqueFiles()
@@ -482,6 +492,8 @@ namespace MWRender
         textures[Tex_OpaqueDepth]->setName("opaqueTexMap");
 
         auto& fbos = mFbos[frameId];
+        fbos[FBO_Multisample] = nullptr;
+        fbos[FBO_Intercept] = nullptr;
 
         fbos[FBO_Primary] = new osg::FrameBufferObject;
         fbos[FBO_Primary]->setAttachment(
@@ -807,12 +819,8 @@ namespace MWRender
 
     void PostProcessor::loadChain()
     {
-        mTechniques.clear();
-
-        for (const auto& technique : mInternalTechniques)
-        {
-            mTechniques.push_back(technique);
-        }
+        const TechniqueList previous = std::move(mTechniques);
+        mTechniques = mInternalTechniques;
 
         for (const std::string& techniqueName : Settings::postProcessing().mChain.get())
         {
@@ -820,6 +828,18 @@ namespace MWRender
                 continue;
 
             mTechniques.push_back(loadTechnique(techniqueName));
+        }
+
+        // Lua owns dynamic techniques. They are deliberately absent from the saved chain.
+        for (size_t index = 0; index < previous.size(); ++index)
+        {
+            const auto& technique = previous[index];
+            if (!technique->getDynamic() || technique->getInternal()
+                || std::find(mTechniques.begin(), mTechniques.end(), technique) != mTechniques.end())
+                continue;
+
+            const size_t position = std::clamp(index, mInternalTechniques.size(), mTechniques.size());
+            mTechniques.insert(mTechniques.begin() + position, technique);
         }
 
         dirtyTechniques();

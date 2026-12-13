@@ -60,6 +60,7 @@ namespace MWBase
         L10n::Manager* mL10nManager = nullptr;
         float mFrameRateLimit = 0;
         float mFrameDuration = 0;
+        unsigned int mMultisampleCount = 0;
 
     public:
         Environment();
@@ -131,6 +132,10 @@ namespace MWBase
         float getFrameDuration() const { return mFrameDuration; }
 
         void setFrameDuration(float value) { mFrameDuration = value; }
+
+        unsigned int getMultisampleCount() const { return mMultisampleCount; }
+
+        void setMultisampleCount(unsigned int count) { mMultisampleCount = count; }
 
         /// Return instance of this class.
         static const Environment& get()

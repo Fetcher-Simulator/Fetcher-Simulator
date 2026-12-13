@@ -55,6 +55,7 @@ namespace MWRender
 
         if (!mPostProcessor->getFbo(PostProcessor::FBO_Multisample, frameId))
         {
+            renderStage->setMultisampleResolveFramebufferObject(nullptr);
             renderStage->setFrameBufferObject(mPostProcessor->getFbo(PostProcessor::FBO_Primary, frameId));
         }
         else

@@ -25,6 +25,7 @@
 #include <components/settings/values.hpp>
 #include <components/stereo/multiview.hpp>
 
+#include "../mwbase/environment.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/inventorystore.hpp"
 
@@ -148,7 +149,10 @@ namespace MWRender
     {
     public:
         CharacterPreviewRTTNode(uint32_t sizeX, uint32_t sizeY)
-            : RTTNode(sizeX, sizeY, Settings::video().mAntialiasing, false, 0,
+            : RTTNode(sizeX, sizeY,
+                canChangeAntialiasingLive() ? supportedAntialiasing(Settings::video().mAntialiasing)
+                                            : MWBase::Environment::get().getMultisampleCount(),
+                false, 0,
                 StereoAwareness::Unaware_MultiViewShaders, shouldAddMSAAIntermediateTarget())
             , mAspectRatio(static_cast<float>(sizeX) / static_cast<float>(sizeY))
         {
@@ -197,6 +201,15 @@ namespace MWRender
 
         void setViewMatrix(const osg::Matrixf& viewMatrix) { mViewMatrix = viewMatrix; }
 
+        void updateAntialiasing(unsigned int samples)
+        {
+            if (!setSamples(samples))
+                return;
+            setNodeMask(Mask_RenderToTexture);
+            if (auto* redraw = dynamic_cast<DrawOnceCallback*>(getUpdateCallback()))
+                redraw->redrawNextFrame();
+        }
+
         osg::ref_ptr<osg::Group> mGroup = new osg::Group;
         osg::Matrixf mPerspectiveMatrix;
         osg::Matrixf mViewMatrix;
@@ -207,6 +220,14 @@ namespace MWRender
         static constexpr float znear = 4.0f;
         static constexpr float zfar = 10000.f;
     };
+
+    void updateCharacterPreviewAntialiasing(osg::Group& parent, unsigned int samples)
+    {
+        // The inventory and character creation previews are attached directly to the viewer scene.
+        for (unsigned int i = 0; i < parent.getNumChildren(); ++i)
+            if (auto* preview = dynamic_cast<CharacterPreviewRTTNode*>(parent.getChild(i)))
+                preview->updateAntialiasing(samples);
+    }
 
     CharacterPreview::CharacterPreview(osg::Group* parent, Resource::ResourceSystem* resourceSystem,
         const MWWorld::Ptr& character, int sizeX, int sizeY, const osg::Vec3f& position, const osg::Vec3f& lookAt)

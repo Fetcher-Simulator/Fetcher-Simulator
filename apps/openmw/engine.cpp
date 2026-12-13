@@ -75,6 +75,7 @@
 #include "mwworld/datetimemanager.hpp"
 #include "mwworld/worldimp.hpp"
 
+#include "mwrender/util.hpp"
 #include "mwrender/vismask.hpp"
 
 #include "mwclass/classes.hpp"
@@ -166,6 +167,20 @@ namespace
 
     private:
         int mMaxTextureImageUnits = 0;
+    };
+
+    class DetectAntialiasingOperation : public osg::GraphicsOperation
+    {
+    public:
+        DetectAntialiasingOperation()
+            : GraphicsOperation("DetectAntialiasingOperation", false)
+        {
+        }
+
+        void operator()(osg::GraphicsContext* graphicsContext) override
+        {
+            MWRender::detectAntialiasingLevels(*graphicsContext->getState()->get<osg::GLExtensions>());
+        }
     };
 
     void reportStats(unsigned frameNumber, osgViewer::Viewer& viewer, std::ostream& stream)
@@ -689,7 +704,9 @@ void OMW::Engine::createWindow()
     const Settings::WindowMode windowMode = Settings::video().mWindowMode;
     const bool windowBorder = Settings::video().mWindowBorder;
     const SDLUtil::VSyncMode vsync = Settings::video().mVsyncMode;
-    unsigned antialiasing = static_cast<unsigned>(Settings::video().mAntialiasing);
+    const bool liveAntialiasing = MWRender::canChangeAntialiasingLive();
+    // The window framebuffer stays single-sampled when the scene targets can be resized independently.
+    unsigned antialiasing = liveAntialiasing ? 0 : static_cast<unsigned>(Settings::video().mAntialiasing);
 
     const int windowX = Settings::video().mWindowX;
     const int windowY = Settings::video().mWindowY;
@@ -827,6 +844,8 @@ void OMW::Engine::createWindow()
 
     realizeOperations->add(mSelectDepthFormatOperation);
     realizeOperations->add(mSelectColorFormatOperation);
+    if (liveAntialiasing)
+        realizeOperations->add(new DetectAntialiasingOperation());
 
     if (Stereo::getStereo())
     {
@@ -889,6 +908,20 @@ void OMW::Engine::createWindow()
 
     mViewer->realize();
     mGlMaxTextureImageUnits = identifyOp->getMaxTextureImageUnits();
+
+    if (liveAntialiasing)
+    {
+        auto& configuredSamples = Settings::video().mAntialiasing;
+        const int samples = MWRender::supportedAntialiasing(configuredSamples);
+        if (samples != configuredSamples)
+        {
+            Log(Debug::Warning) << "Requested " << configuredSamples.get()
+                                << "x MSAA is unavailable for the scene framebuffer, using " << samples << "x instead";
+            configuredSamples.set(samples);
+        }
+        antialiasing = static_cast<unsigned>(samples);
+    }
+    mEnvironment.setMultisampleCount(antialiasing);
 
     mViewer->getEventQueue()->getCurrentEventState()->setWindowRectangle(
         0, 0, graphicsWindow->getTraits()->width, graphicsWindow->getTraits()->height);
