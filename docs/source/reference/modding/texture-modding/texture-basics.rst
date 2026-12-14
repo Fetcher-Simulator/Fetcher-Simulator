@@ -77,7 +77,7 @@ with mods that may be inadvertently using these naming schemes.
 
 On the topic of shader settings,
 you may be interested in these two settings as well:
-:ref:`force per pixel lighting`, and :ref:`clamp lighting`.
+:ref:`per pixel lighting in interiors`, and :ref:`clamp lighting`.
 In particular, `clamp lighting = false` makes normal maps look much better!
 
 Terrain

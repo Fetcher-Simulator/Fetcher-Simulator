@@ -224,7 +224,6 @@ namespace MWRender
         Settings::shaders().mClusteredLighting.set(sceneRoot->getClusteredLighting());
 
         sceneRoot->setLightingMask(Mask_Lighting);
-        sceneRoot->setSortOpaqueByDepth(Settings::shaders().mForcePerPixelLighting);
         mSceneRoot = sceneRoot;
         sceneRoot->setNodeMask(Mask_Scene);
         sceneRoot->setName("Scene Root");
@@ -266,7 +265,7 @@ namespace MWRender
         for (auto itr = shadowDefines.begin(); itr != shadowDefines.end(); itr++)
             globalDefines[itr->first] = itr->second;
 
-        globalDefines["forcePPL"] = Settings::shaders().mForcePerPixelLighting ? "1" : "0";
+        globalDefines["forcePPL"] = "1"; // Materials and the scene state select the per-pixel variant.
         globalDefines["clamp"] = Settings::shaders().mClampLighting ? "1" : "0";
         globalDefines["preLightEnv"] = Settings::shaders().mApplyLightingToEnvironmentMaps ? "1" : "0";
         globalDefines["classicFalloff"] = Settings::shaders().mClassicFalloff ? "1" : "0";
@@ -329,6 +328,7 @@ namespace MWRender
 
         mStateUpdater = new SceneUtil::StateUpdater();
         sceneRoot->addUpdateCallback(mStateUpdater);
+        updatePerPixelLighting(nullptr);
 
         mSharedUniformStateUpdater = new SceneUtil::SharedUniformStateUpdater(Settings::fog().mSkyBlendingStart);
         rootNode->addUpdateCallback(mSharedUniformStateUpdater);
@@ -720,6 +720,16 @@ namespace MWRender
         }
     }
 
+    void RenderingManager::updatePerPixelLighting(const MWWorld::Cell* cell)
+    {
+        const auto& settings = Settings::shaders();
+        const bool enabled = cell && cell->isExterior() ? settings.mPerPixelLightingInExteriors.get()
+            : cell && cell->isQuasiExterior()          ? settings.mPerPixelLightingInQuasiExteriors.get()
+                                                       : settings.mPerPixelLightingInInteriors.get();
+        mStateUpdater->setPerPixelLighting(enabled);
+        getLightRoot()->setSortOpaqueByDepth(enabled);
+    }
+
     bool RenderingManager::toggleBorders()
     {
         bool borders = !mTerrain->getBordersVisible();
@@ -849,6 +859,7 @@ namespace MWRender
         const MWWorld::Cell* cell = ptr.isInCell() ? ptr.getCell()->getCell() : nullptr;
         mShadowManager->setPlayerCell(cell && !cell->isExterior() ? cell->getNameId() : std::string_view{});
         updateShadowMode(cell);
+        updatePerPixelLighting(cell);
         if (mPlayerAnimation.get())
         {
             setupPlayer(ptr);
@@ -861,6 +872,7 @@ namespace MWRender
     {
         mShadowManager->setPlayerCell({});
         updateShadowMode(nullptr);
+        updatePerPixelLighting(nullptr);
         mWater->removeEmitter(player);
     }
 
@@ -1488,15 +1500,11 @@ namespace MWRender
                 if (MWMechanics::getPlayer().isInCell())
                     configureAmbient(*MWMechanics::getPlayer().getCell()->getCell());
             }
-            else if (it->first == "Shaders"
-                && (it->second == "force per pixel lighting" || it->second == "classic falloff"
-                    || it->second == "clamp lighting"))
+            else if (it->first == "Shaders" && (it->second == "classic falloff" || it->second == "clamp lighting"))
             {
                 mViewer->stopThreading();
 
                 auto defines = mResourceSystem->getSceneManager()->getShaderManager().getGlobalDefines();
-                defines["forcePPL"] = Settings::shaders().mForcePerPixelLighting ? "1" : "0";
-                getLightRoot()->setSortOpaqueByDepth(Settings::shaders().mForcePerPixelLighting);
                 defines["classicFalloff"] = Settings::shaders().mClassicFalloff ? "1" : "0";
                 defines["clamp"] = Settings::shaders().mClampLighting ? "1" : "0";
                 mResourceSystem->getSceneManager()->getShaderManager().setGlobalDefines(defines);
@@ -1505,6 +1513,13 @@ namespace MWRender
                     configureAmbient(*MWMechanics::getPlayer().getCell()->getCell());
 
                 mViewer->startThreading();
+            }
+            else if (it->first == "Shaders"
+                && (it->second == "per pixel lighting in interiors" || it->second == "per pixel lighting in exteriors"
+                    || it->second == "per pixel lighting in quasi exteriors"))
+            {
+                const auto player = MWMechanics::getPlayer();
+                updatePerPixelLighting(player.isInCell() ? player.getCell()->getCell() : nullptr);
             }
             else if (it->first == "Shaders"
                 && (it->second == "light radius multiplier" || it->second == "maximum light distance"

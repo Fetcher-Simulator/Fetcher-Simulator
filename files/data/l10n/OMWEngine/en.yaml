@@ -116,13 +116,13 @@ FieldOfView: "Field of View"
 FieldOfViewValue: "Field of View ({value, number, ::.00})"
 FieldOfViewHigh: "High"
 FieldOfViewLow: "Low"
-ForcePerPixelLighting: "Per-Pixel Lighting"
+PerPixelLightingInInteriors: "Per-Pixel Lighting in Interiors"
+PerPixelLightingInExteriors: "Per-Pixel Lighting in Exteriors"
+PerPixelLightingInQuasiExteriors: "Per-Pixel Lighting in Quasi-Exteriors"
 ForcePerPixelLightingTooltip: |-
-    Force the use of per-pixel lighting. By default, only bump- and normal-mapped objects use per-pixel lighting.
+    Force per-pixel lighting for this cell type. This lets ordinary materials receive point-light shadows and can reduce performance.
 
-    Enabling per-pixel lighting results in visual differences to the original engine as certain lights in Morrowind rely on vertex lighting to look as intended.
-
-    Note that groundcover shaders and particle effects ignore this setting.
+    Materials with normal or specular maps still use per-pixel lighting when this is off. Groundcover and particle effects keep their own lighting behavior.
 FrameRateHint: "Hint: press F3 to show\nthe current frame rate."
 GammaCorrection: "Gamma Correction"
 GammaCorrectionValue: "Gamma Correction ({value, number, ::.00})"

@@ -277,6 +277,7 @@ namespace MWRender
         void updateProjectionMatrix();
         void updateShadowCasters();
         void updateShadowMode(const MWWorld::Cell* cell);
+        void updatePerPixelLighting(const MWWorld::Cell* cell);
 
         void setScreenRes(int width, int height);
 

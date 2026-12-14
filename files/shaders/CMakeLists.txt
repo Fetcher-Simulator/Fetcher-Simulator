@@ -46,6 +46,7 @@ set(SHADER_FILES
     compatibility/water.frag
     compatibility/objects.vert
     compatibility/objects.frag
+    compatibility/lighting_mode.glsl
     compatibility/terrain.vert
     compatibility/terrain.frag
     compatibility/terrain_composite.vert

@@ -759,7 +759,9 @@ namespace MWGui
         if (selectedButton == 1 || selectedButton == -1)
             return;
 
-        Settings::shaders().mForcePerPixelLighting.reset();
+        Settings::shaders().mPerPixelLightingInInteriors.reset();
+        Settings::shaders().mPerPixelLightingInExteriors.reset();
+        Settings::shaders().mPerPixelLightingInQuasiExteriors.reset();
         Settings::shaders().mClassicFalloff.reset();
         Settings::shaders().mClampLighting.reset();
         Settings::shaders().mMatchSunlightToSun.reset();

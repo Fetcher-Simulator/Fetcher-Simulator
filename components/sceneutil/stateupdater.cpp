@@ -141,6 +141,10 @@ namespace SceneUtil
 
     void StateUpdater::apply(osg::StateSet* stateset, osg::NodeVisitor*)
     {
+        if (mPerPixelLighting)
+            stateset->removeDefine("FORCE_PER_PIXEL_LIGHTING");
+        else
+            stateset->setDefine("FORCE_PER_PIXEL_LIGHTING", "0");
         configureSunAmbientOverride(mAmbientColor, stateset);
         osg::Fog* fog = static_cast<osg::Fog*>(stateset->getAttribute(osg::StateAttribute::FOG));
         fog->setColor(mFogColor);

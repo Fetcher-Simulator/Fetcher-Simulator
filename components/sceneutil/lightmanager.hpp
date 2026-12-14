@@ -2,6 +2,7 @@
 #define OPENMW_COMPONENTS_SCENEUTIL_LIGHTMANAGER_H
 
 #include <array>
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <set>
@@ -285,7 +286,7 @@ namespace SceneUtil
         std::map<osg::observer_ptr<osg::Camera>, LightSourceViewBoundCollection> mLightsInViewSpace;
 
         size_t mLightingMask;
-        bool mSortOpaqueByDepth = false;
+        std::atomic<bool> mSortOpaqueByDepth = false;
 
         osg::ref_ptr<osg::Light> mSun;
 

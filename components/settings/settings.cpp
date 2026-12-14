@@ -25,6 +25,18 @@ namespace Settings
 {
     namespace
     {
+        void migratePerPixelLighting(CategorySettingValueMap& settings)
+        {
+            const auto it = settings.find({ "Shaders", "force per pixel lighting" });
+            if (it == settings.end())
+                return;
+
+            for (const char* setting : { "per pixel lighting in interiors", "per pixel lighting in exteriors",
+                     "per pixel lighting in quasi exteriors" })
+                settings.try_emplace({ "Shaders", setting }, it->second);
+            settings.erase(it);
+        }
+
         template <class T>
         T parseNumberFromSetting(const std::string& value, std::string_view setting, std::string_view category)
         {
@@ -148,6 +160,8 @@ namespace Settings
             throw std::runtime_error("No default settings file found! Make sure the file \"" + defaultSettingsFile
                 + "\" was properly installed.");
         parser.loadSettingsFile(defaultsBin, mDefaultSettings, true, false);
+        if (!loadEditorSettings)
+            migratePerPixelLighting(mDefaultSettings);
 
         const CategorySettingValueMap originalDefaultSettings = mDefaultSettings;
 
@@ -156,8 +170,18 @@ namespace Settings
         for (int i = 0; i < static_cast<int>(paths.size()) - 1; ++i)
         {
             const auto additionalDefaults = paths[i] / userSettingsFile;
-            if (std::filesystem::exists(additionalDefaults))
+            if (!std::filesystem::exists(additionalDefaults))
+                continue;
+            if (loadEditorSettings)
                 parser.loadSettingsFile(additionalDefaults, mDefaultSettings, false, true);
+            else
+            {
+                CategorySettingValueMap overrides;
+                parser.loadSettingsFile(additionalDefaults, overrides, false, true);
+                migratePerPixelLighting(overrides);
+                for (auto& [key, value] : overrides)
+                    mDefaultSettings.insert_or_assign(key, std::move(value));
+            }
         }
 
         if (!loadEditorSettings)
@@ -170,7 +194,10 @@ namespace Settings
             parser.loadSettingsFile(settingspath, mUserSettings, false, false);
 
         if (!loadEditorSettings)
+        {
+            migratePerPixelLighting(mUserSettings);
             Settings::StaticValues::init();
+        }
 
         for (const auto& [key, value] : originalDefaultSettings)
             if (!sInitialized.contains(key))

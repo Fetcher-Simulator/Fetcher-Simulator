@@ -95,6 +95,7 @@ namespace SceneUtil
 
         void setWireframe(bool wireframe);
         bool getWireframe() const;
+        void setPerPixelLighting(bool enabled) { mPerPixelLighting = enabled; }
 
     private:
         osg::Vec4f mAmbientColor;
@@ -102,6 +103,7 @@ namespace SceneUtil
         float mFogStart = 0.f;
         float mFogEnd = 0.f;
         bool mWireframe = false;
+        bool mPerPixelLighting = true;
     };
 }
 

@@ -441,7 +441,7 @@ namespace SceneUtil
         : osg::Group(copy, copyop)
         , mResourceSystem(copy.mResourceSystem)
         , mLightingMask(copy.mLightingMask)
-        , mSortOpaqueByDepth(copy.mSortOpaqueByDepth)
+        , mSortOpaqueByDepth(copy.getSortOpaqueByDepth())
         , mSun(copy.mSun)
         , mClusteredLighting(copy.mClusteredLighting)
         , mPointLightRadiusMultiplier(copy.mPointLightRadiusMultiplier)

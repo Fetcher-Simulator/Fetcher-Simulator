@@ -18,7 +18,10 @@ namespace Settings
     {
         using WithIndex::WithIndex;
 
-        SettingValue<bool> mForcePerPixelLighting{ mIndex, "Shaders", "force per pixel lighting" };
+        SettingValue<bool> mPerPixelLightingInInteriors{ mIndex, "Shaders", "per pixel lighting in interiors" };
+        SettingValue<bool> mPerPixelLightingInExteriors{ mIndex, "Shaders", "per pixel lighting in exteriors" };
+        SettingValue<bool> mPerPixelLightingInQuasiExteriors{ mIndex, "Shaders",
+            "per pixel lighting in quasi exteriors" };
         SettingValue<bool> mClampLighting{ mIndex, "Shaders", "clamp lighting" };
         SettingValue<bool> mParticlePointLighting{ mIndex, "Shaders", "particle point lighting" };
         SettingValue<bool> mAutoUseObjectNormalMaps{ mIndex, "Shaders", "auto use object normal maps" };

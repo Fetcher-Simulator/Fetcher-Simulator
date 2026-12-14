@@ -1,6 +1,6 @@
 #version 120
 
-#pragma import_defines(FORCE_OPAQUE, DISTORTION)
+#pragma import_defines(FORCE_OPAQUE, DISTORTION, FORCE_PER_PIXEL_LIGHTING)
 
 #if @useGPUShader4
     #extension GL_EXT_gpu_shader4: require
@@ -65,7 +65,7 @@ uniform float far;
 uniform float alphaRef;
 uniform float distortionStrength;
 
-#define PER_PIXEL_LIGHTING (@normalMap || @specularMap || @forcePPL)
+#include "compatibility/lighting_mode.glsl"
 
 #if !PER_PIXEL_LIGHTING
 centroid varying vec3 shadedLighting;

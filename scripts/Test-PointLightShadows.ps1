@@ -29,6 +29,11 @@ $buildFiles = [ordered]@{
     'resources/vfs/mygui/openmw_settings_window.layout' = 'resources/vfs/mygui/openmw_settings_window.layout'
     'resources/vfs/l10n/OMWEngine/en.yaml' = 'resources/vfs/l10n/OMWEngine/en.yaml'
     'resources/shaders/compatibility/shadows_fragment.glsl' = 'resources/shaders/compatibility/shadows_fragment.glsl'
+    'resources/shaders/compatibility/lighting_mode.glsl' = 'resources/shaders/compatibility/lighting_mode.glsl'
+    'resources/shaders/compatibility/objects.vert' = 'resources/shaders/compatibility/objects.vert'
+    'resources/shaders/compatibility/objects.frag' = 'resources/shaders/compatibility/objects.frag'
+    'resources/shaders/compatibility/terrain.vert' = 'resources/shaders/compatibility/terrain.vert'
+    'resources/shaders/compatibility/terrain.frag' = 'resources/shaders/compatibility/terrain.frag'
     'openmw.exe' = 'openmw-point-shadow-test.exe'
 }
 foreach ($path in @($settings, $keys) + @($buildFiles.Keys | ForEach-Object { Join-Path $build $_ })) {
@@ -62,7 +67,9 @@ if (Test-Path -LiteralPath $pendingShadowFocus -PathType Leaf) {
     Set-Setting 'Shadows' 'regional shadow focus' ([IO.File]::ReadAllText($pendingShadowFocus).Trim())
 }
 Set-Setting 'Shaders' 'clustered lighting' 'true'
-Set-Setting 'Shaders' 'force per pixel lighting' 'true'
+foreach ($cellType in 'interiors', 'exteriors', 'quasi exteriors') {
+    Set-Setting 'Shaders' "per pixel lighting in $cellType" 'true'
+}
 $directional = $Mode -in 'Combined', 'Directional'
 $point = $Mode -in 'Combined', 'Point'
 Set-Setting 'Shadows' 'enable shadows' ($directional.ToString().ToLowerInvariant())

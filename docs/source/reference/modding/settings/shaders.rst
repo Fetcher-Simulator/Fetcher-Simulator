@@ -2,17 +2,33 @@ Shaders Settings
 ################
 
 .. omw-setting::
-   :title: force per pixel lighting
+   :title: per pixel lighting in interiors
+   :type: boolean
+   :range: true, false
+   :default: true
+   :location: :bdg-info:`In Game > Settings > Options > Video > Lights`
+
+   Force per-pixel lighting in enclosed interiors. This lets materials without normal
+   or specular maps receive point-light shadows. Those mapped materials already use
+   per-pixel lighting. Groundcover and particle effects use their own lighting modes.
+
+.. omw-setting::
+   :title: per pixel lighting in exteriors
    :type: boolean
    :range: true, false
    :default: false
    :location: :bdg-info:`In Game > Settings > Options > Video > Lights`
 
-   Force the use of per-pixel lighting.
-   By default, only bump- and normal-mapped objects use per-pixel lighting.
-   Enabling per-pixel lighting results in visual differences to the original engine
-   as certain lights in Morrowind rely on vertex lighting to look as intended.
-   Note that groundcover shaders and particle effects ignore this setting.
+   Apply the same lighting option to outdoor cells.
+
+.. omw-setting::
+   :title: per pixel lighting in quasi exteriors
+   :type: boolean
+   :range: true, false
+   :default: false
+   :location: :bdg-info:`In Game > Settings > Options > Video > Lights`
+
+   Apply the same lighting option to interior cells that behave like exteriors.
 
 .. omw-setting::
    :title: particle point lighting
