@@ -65,6 +65,18 @@ def test_profile_replacement_unregister_and_body_limit(api):
     assert client.post("/v1/servers/register", content=b" " * (REGISTRATION_LIMIT + 1)).status_code == 413
 
 
+def test_password_protected_listing_and_hosted_profile(api):
+    client, _ = api
+    text = profile_text(encoding="win1251", fallbacks=["Fonts_Font_0,magic_cards_regular"])
+    protected = register(client, port=25566, password_protected=True, launcher_profile=text)
+    register(client)
+    listed = {entry["port"]: entry for entry in client.get("/v1/servers").json()}
+    assert listed[25566]["password_protected"] is True
+    assert listed[25565]["password_protected"] is False
+    assert "password" not in listed[25566]
+    assert client.get(f'/v1/servers/{protected["id"]}/profile').text == text
+
+
 def test_large_profile_round_trip_remains_bounded(api):
     client, _ = api
     text = profile_text(packages=[{"actions": [{"data": "A" * (1024 * 1024)}]}])
@@ -154,6 +166,7 @@ def test_register_list_heartbeat_and_unregister(api):
             "protocol_version": 1,
             "game_mode": "Co-op",
             "country": "US",
+            "password_protected": False,
         }
     ]
 

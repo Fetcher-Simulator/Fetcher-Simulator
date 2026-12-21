@@ -63,7 +63,8 @@ def validate_launcher_profile(value: str) -> str:
     except (RecursionError, json.JSONDecodeError) as error:
         raise ValueError("invalid profile JSON") from error
     allowed = {"schemaVersion", "id", "name", "version", "mode", "description", "host", "port",
-               "packages", "umoMods", "content", "requiredFiles", "groundcover", "fallbackArchives"}
+               "packages", "umoMods", "content", "requiredFiles", "groundcover", "fallbackArchives",
+               "fallbacks", "encoding"}
     if not isinstance(profile, dict) or set(profile) - allowed:
         raise ValueError("unsupported profile fields; embed the mod list, not a manifest URL")
     if profile.get("schemaVersion", 1) != 1 or profile.get("mode", "managed") != "managed":
@@ -72,9 +73,12 @@ def validate_launcher_profile(value: str) -> str:
         if not isinstance(profile.get(key), str) or not 1 <= len(profile[key]) <= 160:
             raise ValueError(f"profile needs a bounded {key}")
     for key, limit in (("packages", 128), ("umoMods", 512), ("content", 1024),
-                       ("requiredFiles", 4096), ("groundcover", 4096), ("fallbackArchives", 4096)):
+                       ("requiredFiles", 4096), ("groundcover", 4096), ("fallbackArchives", 4096),
+                       ("fallbacks", 4096)):
         if key in profile and (not isinstance(profile[key], list) or len(profile[key]) > limit):
             raise ValueError(f"invalid profile {key}")
+    if profile.get("encoding", "win1252") not in ("win1252", "win1250", "win1251"):
+        raise ValueError("invalid profile encoding")
     # The master stores declarative data only. Package/path/hash validation remains
     # mandatory in the launcher, even when this document came from our HTTPS API.
     return value
@@ -143,6 +147,7 @@ class RegisterRequest(StrictModel):
     game_mode: str = Field(min_length=1, max_length=32)
     lan_address: str | None = Field(default=None, min_length=2, max_length=45)
     launcher_profile: str | None = Field(default=None, max_length=PROFILE_LIMIT)
+    password_protected: bool = False
 
     @field_validator("launcher_profile")
     @classmethod
@@ -204,6 +209,7 @@ class PublicServerEntry(StrictModel):
     game_mode: str
     country: str
     mod_profile_sha256: str | None = None
+    password_protected: bool = False
 
 
 class HealthResponse(StrictModel):
@@ -266,6 +272,7 @@ class ServerRecord:
     lan_address: str | None
     last_heartbeat: float
     launcher_profile: str | None = None
+    password_protected: bool = False
 
     def public(self, requester_ip: str | None = None) -> PublicServerEntry:
         return PublicServerEntry(
@@ -283,6 +290,7 @@ class ServerRecord:
             protocol_version=self.protocol_version,
             game_mode=self.game_mode,
             country=self.country,
+            password_protected=self.password_protected,
             mod_profile_sha256=(hashlib.sha256(self.launcher_profile.encode("utf-8")).hexdigest()
                                 if self.launcher_profile is not None else None),
         )
@@ -408,6 +416,7 @@ class Registry:
                 lan_address=request.lan_address,
                 last_heartbeat=now,
                 launcher_profile=request.launcher_profile,
+                password_protected=request.password_protected,
             )
             self._servers[token] = record
             self._endpoint_tokens[endpoint] = token

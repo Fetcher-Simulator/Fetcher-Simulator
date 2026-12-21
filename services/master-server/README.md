@@ -12,6 +12,7 @@ in registration. The master performs bounded structural validation without fetch
 Existing registrations without the field and game clients remain compatible.
 
 `GET /v1/servers` adds `mod_profile_sha256` only for servers with a profile.
+It also returns the `password_protected` flag published by the dedicated server.
 `GET /v1/servers/{id}/profile` serves its exact UTF-8 bytes as JSON, with no-store/nosniff/CSP
 headers. Profiles disappear on unregister, replacement or heartbeat expiry. Registration tokens
 and private server paths never appear in the public listing or the generated retrieval path.
