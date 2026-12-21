@@ -491,7 +491,9 @@ namespace mwmp
             const PublicServerEntry& entry = mServers[index];
             const std::size_t row = mList->getItemCount();
             mList->addItem(isProtocolCompatible(entry) ? "" : "[!]");
-            mList->setSubItemNameAt(1, row, entry.name);
+            const auto access = !entry.passwordProtected ? "[Access unknown] "
+                : *entry.passwordProtected ? "[Password] " : "[Open] ";
+            mList->setSubItemNameAt(1, row, access + entry.name);
             mList->setSubItemNameAt(
                 2, row, std::to_string(entry.currentPlayers) + "/" + std::to_string(entry.maxPlayers));
             mList->setSubItemNameAt(3, row, entry.buildVersion);
@@ -678,6 +680,6 @@ namespace mwmp
 
         setVisible(false);
         if (mConnectCallback)
-            mConnectCallback(entry.host, entry.port);
+            mConnectCallback(entry.host, entry.port, entry.passwordProtected.value_or(false));
     }
 }

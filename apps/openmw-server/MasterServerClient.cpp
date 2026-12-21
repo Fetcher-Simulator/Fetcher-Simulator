@@ -65,6 +65,8 @@ namespace mwmp
                 stream << ",\"lan_address\":\"" << jsonEscape(config.lanAddress) << "\"";
             if (!config.launcherProfile.empty())
                 stream << ",\"launcher_profile\":\"" << jsonEscape(config.launcherProfile) << "\"";
+            if (config.passwordProtected)
+                stream << ",\"password_protected\":true";
             stream << '}';
             return stream.str();
         }

@@ -37,6 +37,30 @@ TEST(MasterServerProtocol, ParsesEscapedAndUnicodePublicEntry)
     EXPECT_EQ(parsed.entries[0].pingMs, -1);
     EXPECT_EQ(parsed.entries[0].currentPlayers, 7);
     EXPECT_EQ(parsed.entries[0].protocolVersion, 1);
+    EXPECT_FALSE(parsed.entries[0].passwordProtected.has_value());
+}
+
+TEST(MasterServerProtocol, ParsesPasswordProtection)
+{
+    std::string protectedEntry(ValidEntry);
+    protectedEntry.insert(protectedEntry.rfind('}'), R"(,"password_protected":true)");
+    const auto parsed = mwmp::parsePublicServerList("[" + protectedEntry + "]");
+    ASSERT_EQ(parsed.entries.size(), 1);
+    EXPECT_EQ(parsed.entries[0].passwordProtected, true);
+}
+
+TEST(MasterServerProtocol, HandshakeCarriesOptionalServerPasswordSeparatelyFromAccount)
+{
+    mwmp::PacketHandshake outgoing;
+    outgoing.passwordHash = "account";
+    outgoing.serverPasswordHash = std::string(64, 'a');
+    mwmp::PacketHandshake incoming;
+    ASSERT_TRUE(incoming.decode(outgoing.encode()));
+    EXPECT_EQ(incoming.passwordHash, "account");
+    EXPECT_EQ(incoming.serverPasswordHash, outgoing.serverPasswordHash);
+    outgoing.serverPasswordHash.clear();
+    ASSERT_TRUE(incoming.decode(outgoing.encode()));
+    EXPECT_TRUE(incoming.serverPasswordHash.empty());
 }
 
 TEST(MasterServerProtocol, SkipsInvalidEntriesWithoutDiscardingValidOnes)

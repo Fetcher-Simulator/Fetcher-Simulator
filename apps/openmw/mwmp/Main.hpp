@@ -73,7 +73,8 @@ namespace mwmp
                             bool compileAllScripts = false,
                             bool compileAllDialogue = false,
                             const Compiler::Extensions* compilerExtensions = nullptr,
-                            int warningsMode = 1);
+                            int warningsMode = 1,
+                            const std::string& serverPasswordHash = {});
         static void destroy();
 
         // Per-frame update — call from engine frame loop
@@ -240,6 +241,7 @@ namespace mwmp
         float       mSpawnPos[3] = {0.f, 0.f, 0.f};
         float       mSpawnRot[3] = {0.f, 0.f, 0.f};
         std::string mPasswordHash;
+        std::string mServerPasswordHash;
         bool        mIsRegistration = false;
         bool        mUseKeypair          = true;
         std::string mAutoCharacterName;

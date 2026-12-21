@@ -29,6 +29,7 @@ Example `server.cfg`:
 port = 25565
 max_players = 32
 db_path = playerdata.db
+# password = shared server password
 ```
 
 The game server uses **UDP**. Forwarding only TCP 25565 will not make the game server reachable.
@@ -114,6 +115,11 @@ lan_address =
 The `openmw_cfg` path is resolved relative to the directory containing `server.cfg`. If `resources` is omitted, the server uses a `resources` directory beside the server executable. A relative `resources` value is also resolved from the `server.cfg` directory.
 
 Authoritative content is mandatory in this server branch. Removing `content.openmw_cfg` does **not** disable validation; the server will refuse to start.
+
+Set `password` in the `[server]` section to require a shared password at login.
+Players enter it in the separate **Server password** field and still use their own
+account credentials. The master and both browsers display the protection status.
+The password stays in `server.cfg`. Restart the server to change it.
 
 ## 7. Build server content authority from a known-good client
 

@@ -499,7 +499,8 @@ bool Main::init(const std::string& host, uint16_t port,
                 bool compileAllScripts,
                 bool compileAllDialogue,
                 const Compiler::Extensions* compilerExtensions,
-                int warningsMode)
+                int warningsMode,
+                const std::string& serverPasswordHash)
 {
     if (sInstance)
     {
@@ -512,6 +513,7 @@ bool Main::init(const std::string& host, uint16_t port,
         sInstance = new Main();
         sInstance->mPlayerName     = playerName;
         sInstance->mPasswordHash   = passwordHash;
+        sInstance->mServerPasswordHash = serverPasswordHash;
         sInstance->mIsRegistration = isRegistration;
         sInstance->mUseKeypair     = useKeypair;
         sInstance->mAutoCharacterName = autoCharacterName;
@@ -913,6 +915,7 @@ void Main::onConnected()
     hs.protocolVersion = MultiplayerProtocolVersion;
     hs.playerName      = mPlayerName;
     hs.passwordHash    = mPasswordHash;
+    hs.serverPasswordHash = mServerPasswordHash;
     hs.isRegistration  = mIsRegistration;
     hs.actorSyncProtocolVersion = ActorSyncProtocolVersionV2;
     hs.openMWLuaApiVersion = Version::getLuaApiRevision();

@@ -122,7 +122,9 @@ namespace OpenMW
             "override the multiplayer account key directory");
         addOption("mp-password",
             bpo::value<std::string>()->default_value(""),
-            "multiplayer server password (leave empty for open servers)");
+            "multiplayer account password (leave empty to use a linked account key)");
+        addOption("mp-login", bpo::value<bool>()->implicit_value(true)->default_value(false),
+            "open the in-game login form for the server selected by --connect");
 #endif
 
         addOption("log-dir",

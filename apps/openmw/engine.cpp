@@ -1282,7 +1282,11 @@ void OMW::Engine::go()
     }
 
     #ifdef BUILD_MULTIPLAYER
-    if (mMPEnabled)
+    if (mMPEnabled && mMPPromptLogin)
+    {
+        mWindowManager->showMultiplayerLogin(mMPServerAddress, mMPServerPort, mMPPlayerName, true);
+    }
+    else if (mMPEnabled)
     {
         Log(Debug::Info) << "Initialising multiplayer: " << mMPServerAddress << ":" << mMPServerPort;
         if (!mwmp::Main::init(mMPServerAddress, mMPServerPort, mMPPlayerName, mMPPasswordHash,

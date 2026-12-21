@@ -1,4 +1,5 @@
 #include "Server.hpp"
+#include <components/openmw-mp/Sha256.hpp>
 #include "ServerCollisionWorld.hpp"
 #include "ServerContentRegistry.hpp"
 
@@ -213,6 +214,7 @@ static void writeDefaultConfig(const std::filesystem::path& cfgPath)
          "port            = 25565\n"
          "max_players     = 32\n"
          "db_path         = playerdata.db\n"
+         "# password =                 # optional shared password, separate from player accounts\n"
          "actorAuthorityExteriorRadius = 1\n"
          "actorAuthorityStickyMs = 3000\n"
          "actorAuthorityPreferExactCell = true\n"
@@ -361,6 +363,11 @@ int main(int argc, char* argv[])
         }
 
         mwmp::MPServer server(port);
+        const auto serverPassword = cfgStr(cfg, "server.password", "");
+        if (serverPassword.size() > 128)
+            throw std::runtime_error("Server password exceeds 128 UTF-8 bytes.");
+        if (!serverPassword.empty())
+            server.setServerPasswordHash(mwmp::crypto::sha256hex(serverPassword));
         server.setDbPath(dbPath);
         server.setMaxPlayers(maxPlayers);
         server.setActorAuthorityExteriorRadius(actorAuthorityExteriorRadius);

@@ -62,6 +62,8 @@ namespace mwmp
             }
 
             entry.port = static_cast<std::uint16_t>(port);
+            if (const auto it = object.find("password_protected"); it != object.end() && it->second.is<bool>())
+                entry.passwordProtected = it->second.get<bool>();
             return true;
         }
 

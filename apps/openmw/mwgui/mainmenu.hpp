@@ -66,6 +66,10 @@ namespace MWGui
 
         bool exit() override;
         void onFrame(float dt) override;
+#ifdef BUILD_MULTIPLAYER
+        void showMultiplayerLogin(const std::string& host, std::uint16_t port, bool passwordProtected,
+                                  const std::string& account = {});
+#endif
 
     private:
         const VFS::Manager* mVFS;

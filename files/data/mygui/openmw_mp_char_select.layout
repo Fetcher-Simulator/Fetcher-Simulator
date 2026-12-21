@@ -30,10 +30,10 @@
             EnterWorldButton  Button
     -->
     <Widget type="Window" skin="MW_Window" layer="Modal"
-            position="0 0 520 330" align="Center" name="_Main">
+            position="0 0 520 390" align="Center" name="_Main">
         <Property key="Visible"  value="false"/>
         <Property key="Caption"  value="Multiplayer Login"/>
-        <Property key="MinSize"  value="500 300"/>
+        <Property key="MinSize"  value="500 350"/>
 
         <!-- ═══ LOGIN GROUP ═══ -->
         <Widget type="TextBox" skin="SandText"
@@ -48,7 +48,7 @@
 
         <Widget type="TextBox" skin="SandText"
                 position="16 78 472 18" name="PasswordLabel" align="Left Top HStretch">
-            <Property key="Caption" value="Password:"/>
+            <Property key="Caption" value="Account password"/>
         </Widget>
         <Widget type="EditBox" skin="MW_TextEdit"
                 position="16 98 472 24" name="Password" align="Left Top HStretch">
@@ -58,13 +58,24 @@
         </Widget>
 
         <Widget type="TextBox" skin="SandText"
-                position="16 136 472 120" name="StatusLabel" align="Left Top HStretch VStretch">
+                position="16 136 472 18" name="ServerPasswordLabel" align="Left Top HStretch">
+            <Property key="Caption" value="Server password (if required)"/>
+        </Widget>
+        <Widget type="EditBox" skin="MW_TextEdit"
+                position="16 156 472 24" name="ServerPassword" align="Left Top HStretch">
+            <Property key="NeedKey" value="true"/>
+            <Property key="Password" value="true"/>
+            <Property key="MaxTextLength" value="128"/>
+        </Widget>
+
+        <Widget type="TextBox" skin="SandText"
+                position="16 196 472 120" name="StatusLabel" align="Left Top HStretch VStretch">
             <Property key="Caption"   value=""/>
             <Property key="TextAlign" value="Left Top"/>
             <Property key="WordWrap"  value="true"/>
         </Widget>
 
-        <Widget type="HBox" skin="" position="16 264 480 24" align="Left Bottom HStretch"
+        <Widget type="HBox" skin="" position="16 324 480 24" align="Left Bottom HStretch"
                 name="LoginActionRow">
             <Property key="Spacing" value="4"/>
             <Widget type="AutoSizedButton" skin="MW_Button" name="RegisterButton">

@@ -350,7 +350,8 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
                 mwmp::Identity::importLegacyKeypair(
                     host, port, std::filesystem::current_path() / "mp-keys", playerName);
 
-            engine.setMultiplayer(host, port, playerName, passwordHash, characterName, autoEnter);
+            engine.setMultiplayer(host, port, playerName, passwordHash, characterName, autoEnter,
+                variables["mp-login"].as<bool>());
         }
     }
 #endif

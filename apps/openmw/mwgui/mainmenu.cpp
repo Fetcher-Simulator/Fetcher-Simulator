@@ -245,10 +245,7 @@ namespace MWGui
                 mServerAddressDialog->setConnectCallback(
                     [this](const std::string& addr, uint16_t port)
                     {
-                        if (!mCharSelectDialog)
-                            mCharSelectDialog = std::make_unique<mwmp::CharacterSelectDialog>();
-                        mCharSelectDialog->setServer(addr, port);
-                        mCharSelectDialog->setVisible(true);
+                        showMultiplayerLogin(addr, port, false);
                     });
             }
             mServerAddressDialog->setVisible(true);
@@ -259,12 +256,9 @@ namespace MWGui
             {
                 mServerBrowserDialog = std::make_unique<mwmp::ServerBrowserDialog>();
                 mServerBrowserDialog->setConnectCallback(
-                    [this](const std::string& addr, uint16_t port)
+                    [this](const std::string& addr, uint16_t port, bool passwordProtected)
                     {
-                        if (!mCharSelectDialog)
-                            mCharSelectDialog = std::make_unique<mwmp::CharacterSelectDialog>();
-                        mCharSelectDialog->setServer(addr, port);
-                        mCharSelectDialog->setVisible(true);
+                        showMultiplayerLogin(addr, port, passwordProtected);
                     });
             }
             mServerBrowserDialog->setVisible(true);
@@ -276,6 +270,17 @@ namespace MWGui
             winMgr->toggleSettingsWindow();
         }
     }
+
+#ifdef BUILD_MULTIPLAYER
+    void MainMenu::showMultiplayerLogin(const std::string& host, std::uint16_t port, bool passwordProtected,
+                                        const std::string& account)
+    {
+        if (!mCharSelectDialog)
+            mCharSelectDialog = std::make_unique<mwmp::CharacterSelectDialog>();
+        mCharSelectDialog->setServer(host, port, passwordProtected, account);
+        mCharSelectDialog->setVisible(true);
+    }
+#endif
 
     bool MainMenu::onControllerButtonEvent(const SDL_ControllerButtonEvent& arg)
     {

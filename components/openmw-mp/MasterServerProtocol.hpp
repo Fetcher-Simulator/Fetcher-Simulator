@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -59,6 +60,7 @@ namespace mwmp
         std::string country;
         int currentPlayers = 0;
         int maxPlayers = 0;
+        std::optional<bool> passwordProtected;
         // Local network measurement only; never trusted from master JSON. -1 =
         // unavailable.
         int pingMs = -1;

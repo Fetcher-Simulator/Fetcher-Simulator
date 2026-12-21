@@ -2363,6 +2363,7 @@ void MPServer::run()
         cfg.gameMode          = mGameMode;
         cfg.lanAddress        = mLanAddress;
         cfg.launcherProfile   = mLauncherProfile;
+        cfg.passwordProtected = !mServerPasswordHash.empty();
         mMasterClient.registerAsync(cfg);
     }
 
@@ -8192,8 +8193,22 @@ void MPServer::handleHandshake(ConnectedClient& c, const uint8_t* data, size_t s
         return;
     }
 
-    // Validate content before any password/key lookup so incompatible clients
-    // cannot create accounts or spend authentication work.
+    if (!mServerPasswordHash.empty())
+    {
+        unsigned diff = hs.serverPasswordHash.size() == mServerPasswordHash.size() ? 0 : 1;
+        if (diff == 0)
+            for (std::size_t i = 0; i < mServerPasswordHash.size(); ++i)
+                diff |= static_cast<unsigned char>(hs.serverPasswordHash[i] ^ mServerPasswordHash[i]);
+        if (diff != 0)
+        {
+            PacketHandshakeResponse response;
+            response.rejectReason = "Server password required or incorrect.";
+            sendTo(c.conn, response.encode());
+            mInterface->CloseConnection(c.conn, 0, "Server password required or incorrect", true);
+            return;
+        }
+    }
+    // Validate content before any account lookup or registration.
     {
         std::vector<ContentFileRule> authoritativeContent;
         authoritativeContent.reserve(mContentRegistry->contentFiles().size());

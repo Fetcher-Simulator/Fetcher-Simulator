@@ -553,6 +553,15 @@ namespace MWGui
         }
     }
 
+#ifdef BUILD_MULTIPLAYER
+    void WindowManager::showMultiplayerLogin(const std::string& host, std::uint16_t port,
+                                              const std::string& account, bool passwordProtected)
+    {
+        auto* menu = static_cast<MainMenu*>(mGuiModeStates.at(GM_MainMenu).mWindows.front());
+        menu->showMultiplayerLogin(host, port, passwordProtected, account);
+    }
+#endif
+
     void WindowManager::setNewGame(bool newgame)
     {
         if (newgame)

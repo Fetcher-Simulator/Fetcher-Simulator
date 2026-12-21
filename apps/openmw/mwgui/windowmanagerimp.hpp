@@ -138,6 +138,10 @@ namespace MWGui
         void setStore(const MWWorld::ESMStore& store);
 
         void initUI();
+#ifdef BUILD_MULTIPLAYER
+        void showMultiplayerLogin(const std::string& host, std::uint16_t port, const std::string& account,
+                                  bool passwordProtected);
+#endif
 
         Loading::Listener* getLoadingScreen() override;
 

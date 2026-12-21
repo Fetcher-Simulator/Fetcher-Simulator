@@ -298,6 +298,7 @@ public:
 
     // ── Master server configuration (call before run()) ───────────────────
     void setServerName       (const std::string& n) { mServerName        = n; }
+    void setServerPasswordHash(std::string hash) { mServerPasswordHash = std::move(hash); }
     void setMasterUrl        (const std::string& u) { mMasterUrl         = u; }
     void setLauncherProfile(const std::string& value) { mLauncherProfile = value; }
     void setGameMode         (const std::string& m) { mGameMode          = m; }
@@ -909,6 +910,7 @@ private:
     // Populated from server.cfg / command-line before run() is called.
     MasterServerClient mMasterClient;
     std::string        mServerName   = "OpenMW Multiplayer Server";
+    std::string        mServerPasswordHash;
     std::string        mMasterUrl;   ///< empty → do not register
     std::string        mLauncherProfile;
     std::string        mGameMode     = "Co-op";

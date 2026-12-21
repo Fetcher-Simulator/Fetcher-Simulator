@@ -29,7 +29,8 @@ namespace mwmp
     class ServerBrowserDialog : public MWGui::WindowModal
     {
     public:
-        using ConnectCallback = std::function<void(const std::string& address, std::uint16_t port)>;
+        using ConnectCallback = std::function<void(const std::string& address, std::uint16_t port,
+                                                   bool passwordProtected)>;
 
         ServerBrowserDialog();
         ~ServerBrowserDialog() override;

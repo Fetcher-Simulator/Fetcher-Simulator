@@ -183,6 +183,7 @@ namespace OMW
         std::string  mMPCharacterName;
         std::filesystem::path mMPPlayerStorageRoot;
         bool         mMPAutoEnter      = false;
+        bool         mMPPromptLogin    = false;
         bool         mMPEnabled        = false;
         bool         mMPProfileIsolation = false;
 #endif
@@ -284,14 +285,15 @@ namespace OMW
         /// or empty for password-less servers.
         void setMultiplayer(const std::string& address, uint16_t port,
                             const std::string& playerName, const std::string& passwordHash,
-                            const std::string& characterName = {}, bool autoEnter = false)
+                            const std::string& characterName = {}, bool autoEnter = false, bool promptLogin = false)
         {
             mMPServerAddress = address;
             mMPServerPort    = port;
             mMPPlayerName    = playerName;
             mMPPasswordHash  = passwordHash;
             mMPCharacterName = characterName;
-            mMPAutoEnter     = autoEnter;
+            mMPAutoEnter     = autoEnter && !promptLogin;
+            mMPPromptLogin   = promptLogin;
             mMPEnabled       = !address.empty();
         }
 

@@ -36,6 +36,7 @@ namespace mwmp
             std::string gameMode = "Co-op";
             std::string lanAddress;
             std::string launcherProfile;
+            bool passwordProtected = false;
         };
 
         MasterServerClient() = default;

@@ -37,6 +37,7 @@ namespace mwmp
         uint16_t    multiplayerLuaApiVersion = serverlua::MultiplayerLuaApiVersion;
         uint32_t    openMWLuaApiVersion = 0;
         std::string resolvedContentFingerprint;
+        std::string serverPasswordHash;   // Optional shared server password, distinct from account credentials.
 
         struct PluginEntry
         {
@@ -82,6 +83,8 @@ namespace mwmp
                 ws.writeString(script.filename);
                 ws.writeString(script.sha256);
             }
+            if (!serverPasswordHash.empty())
+                ws.writeString(serverPasswordHash);
         }
 
         void unpack(ReadStream& rs) override
@@ -122,6 +125,9 @@ namespace mwmp
                 script.filename = rs.readString();
                 script.sha256 = rs.readString();
             }
+            serverPasswordHash.clear();
+            if (rs.remaining() != 0)
+                serverPasswordHash = rs.readString();
         }
     };
 

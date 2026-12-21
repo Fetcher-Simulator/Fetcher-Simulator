@@ -22,6 +22,8 @@ CharacterSelectDialog::CharacterSelectDialog()
     getWidget(mUsername,       "Username");
     getWidget(mPasswordLabel,  "PasswordLabel");
     getWidget(mPassword,       "Password");
+    getWidget(mServerPasswordLabel, "ServerPasswordLabel");
+    getWidget(mServerPassword, "ServerPassword");
     getWidget(mStatusLabel,    "StatusLabel");
     getWidget(mLoginActionRow, "LoginActionRow");
     getWidget(mLoginBtn,       "LoginButton");
@@ -37,6 +39,8 @@ CharacterSelectDialog::CharacterSelectDialog()
     mUsername->eventKeyButtonPressed +=
         MyGUI::newDelegate(this, &CharacterSelectDialog::onLoginKeyPress);
     mPassword->eventKeyButtonPressed +=
+        MyGUI::newDelegate(this, &CharacterSelectDialog::onLoginKeyPress);
+    mServerPassword->eventKeyButtonPressed +=
         MyGUI::newDelegate(this, &CharacterSelectDialog::onLoginKeyPress);
 
     // ── CharSelect group ─────────────────────────────────────────────────
@@ -73,10 +77,15 @@ CharacterSelectDialog::CharacterSelectDialog()
 }
 
 // ---------------------------------------------------------------------------
-void CharacterSelectDialog::setServer(const std::string& host, uint16_t port)
+void CharacterSelectDialog::setServer(const std::string& host, uint16_t port, bool promptForPassword,
+                                      const std::string& account)
 {
     mHost = host;
     mPort = port;
+    mPromptForPassword = promptForPassword;
+    mUsername->setCaption(account);
+    mPassword->setCaption("");
+    mServerPassword->setCaption("");
     // Automated launches may select an account-specific key directory before
     // this dialog opens. Preserve it; interactive launches keep the legacy path.
     if (!Identity::hasKeysDir())
@@ -91,10 +100,14 @@ void CharacterSelectDialog::onOpen()
     if (!mHost.empty() && Identity::hasKeypair(mHost, mPort))
     {
         const std::string storedUser = Identity::getStoredUsername(mHost, mPort);
-        if (!storedUser.empty())
+        if (!storedUser.empty() && (mUsername->getCaption().empty() || mUsername->getCaption() == storedUser))
         {
-            doConnectWithKey(storedUser);
-            return;
+            mUsername->setCaption(storedUser);
+            if (!mPromptForPassword)
+            {
+                doConnectWithKey(storedUser);
+                return;
+            }
         }
     }
 
@@ -108,7 +121,7 @@ void CharacterSelectDialog::onOpen()
 // ---------------------------------------------------------------------------
 void CharacterSelectDialog::showLoginPanel()
 {
-    mMainWidget->setSize(520, 330);
+    mMainWidget->setSize(520, 390);
     center();
 
     mState = State::Login;
@@ -119,6 +132,8 @@ void CharacterSelectDialog::showLoginPanel()
     mUsername->setVisible(true);
     mPasswordLabel->setVisible(true);
     mPassword->setVisible(true);
+    mServerPasswordLabel->setVisible(true);
+    mServerPassword->setVisible(true);
     mStatusLabel->setVisible(true);
     mLoginActionRow->setVisible(true);
     mLoginBtn->setVisible(true);
@@ -141,6 +156,7 @@ void CharacterSelectDialog::showLoginPanel()
     mRegBtn->setEnabled(true);
     mUsername->setEnabled(true);
     mPassword->setEnabled(true);
+    mServerPassword->setEnabled(true);
 }
 
 void CharacterSelectDialog::showCharPanel(bool resetNamingRow)
@@ -154,6 +170,9 @@ void CharacterSelectDialog::showCharPanel(bool resetNamingRow)
     mUsername->setVisible(false);
     mPasswordLabel->setVisible(false);
     mPassword->setVisible(false);
+    mServerPasswordLabel->setVisible(false);
+    mServerPassword->setVisible(false);
+    mServerPassword->setCaption("");
     mStatusLabel->setVisible(false);
     mLoginActionRow->setVisible(false);
     mLoginBtn->setVisible(false);
@@ -251,10 +270,20 @@ void CharacterSelectDialog::doConnect(bool isRegister)
 
     const std::string user = std::string(mUsername->getCaption());
     const std::string pass = std::string(mPassword->getCaption());
+    const std::string serverPassword = std::string(mServerPassword->getCaption());
+    const auto serverHash = serverPassword.empty() ? std::string{} : sha256hex(serverPassword);
 
     if (user.empty()) { setLoginStatus("Username cannot be empty."); return; }
-    if (pass.empty()) { setLoginStatus("Password cannot be empty."); return; }
     if (mHost.empty()){ setLoginStatus("No server address set.");    return; }
+    if (serverPassword.size() > 128) { setLoginStatus("Server password exceeds 128 UTF-8 bytes."); return; }
+    if (pass.empty())
+    {
+        if (!isRegister && Identity::getStoredUsername(mHost, mPort) == user)
+            doConnectWithKey(user, serverHash);
+        else
+            setLoginStatus("Enter your account password.");
+        return;
+    }
 
     if (Main::isInitialised()) Main::destroy();
 
@@ -265,15 +294,17 @@ void CharacterSelectDialog::doConnect(bool isRegister)
     mRegBtn->setEnabled(false);
     mUsername->setEnabled(false);
     mPassword->setEnabled(false);
+    mServerPassword->setEnabled(false);
 
-    if (!Main::init(mHost, mPort, user, sha256hex(pass), isRegister, /*useKeypair=*/false))
+    if (!Main::init(mHost, mPort, user, sha256hex(pass), isRegister, /*useKeypair=*/false,
+                    {}, false, false, nullptr, 1, serverHash))
     {
         showLoginPanel();
         setLoginStatus("Could not initiate connection to " + mHost + ".");
     }
 }
 
-void CharacterSelectDialog::doConnectWithKey(const std::string& storedUsername)
+void CharacterSelectDialog::doConnectWithKey(const std::string& storedUsername, const std::string& serverPasswordHash)
 {
     if (Main::isInitialised()) Main::destroy();
 
@@ -296,7 +327,7 @@ void CharacterSelectDialog::doConnectWithKey(const std::string& storedUsername)
                      << " on " << mHost << ":" << mPort;
 
     // Init with empty password — publicKey will be set in onConnected().
-    if (!Main::init(mHost, mPort, storedUsername, "", false))
+    if (!Main::init(mHost, mPort, storedUsername, "", false, true, {}, false, false, nullptr, 1, serverPasswordHash))
     {
         showLoginPanel();
         setLoginStatus("Could not initiate connection to " + mHost + ".");

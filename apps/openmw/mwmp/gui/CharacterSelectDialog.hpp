@@ -49,7 +49,8 @@ namespace mwmp
         CharacterSelectDialog();
 
         /// Set the target server before calling setVisible(true).
-        void setServer(const std::string& host, uint16_t port);
+        void setServer(const std::string& host, uint16_t port, bool promptForPassword = false,
+                       const std::string& account = {});
 
         // WindowModal
         void onOpen()  override;
@@ -72,7 +73,7 @@ namespace mwmp
         void onLoginCancelClicked(MyGUI::Widget* sender);
         void onLoginKeyPress(MyGUI::Widget* sender, MyGUI::KeyCode key, MyGUI::Char ch);
         void doConnect(bool isRegister);
-        void doConnectWithKey(const std::string& storedUsername);
+        void doConnectWithKey(const std::string& storedUsername, const std::string& serverPasswordHash = {});
 
         // ── CharSelect panel handlers ─────────────────────────────────────
         void onEnterWorldClicked   (MyGUI::Widget* sender);
@@ -102,6 +103,9 @@ namespace mwmp
         MyGUI::EditBox* mUsername        = nullptr;
         MyGUI::Widget*  mPasswordLabel   = nullptr;
         MyGUI::EditBox* mPassword        = nullptr;
+        MyGUI::Widget*  mServerPasswordLabel = nullptr;
+        MyGUI::EditBox* mServerPassword = nullptr;
+        bool mPromptForPassword = false;
         MyGUI::TextBox* mStatusLabel     = nullptr;
         MyGUI::Widget*  mLoginActionRow  = nullptr;
         MyGUI::Button*  mLoginBtn        = nullptr;
