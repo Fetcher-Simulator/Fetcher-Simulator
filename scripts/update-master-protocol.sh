@@ -10,7 +10,7 @@ fi
 repo_root="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 container_name="${OPENMW_MASTER_CONTAINER_NAME:-openmw-master-server}"
 rollback_name="${OPENMW_MASTER_ROLLBACK_NAME:-openmw-master-server-rollback}"
-expected_image="${OPENMW_MASTER_IMAGE:-openmw-master-server:local}"
+expected_image="${OPENMW_MASTER_IMAGE:-openmw-master-server:password-20261221}"
 expected_restart="${OPENMW_MASTER_RESTART_POLICY:-unless-stopped}"
 expected_bind="${OPENMW_MASTER_GEOIP_BIND:-/var/lib/openmw-master/geoip:/geoip:ro}"
 expected_port="${OPENMW_MASTER_PORT_BINDING:-127.0.0.1:8080}"
