@@ -3,3 +3,4 @@ scripts/vps-deploy-server.sh text eol=lf
 scripts/vps-post-receive-hook.sh text eol=lf
 *.omwscripts text eol=lf
 *.omwscripts.in text eol=lf
+*.lua text eol=lf
