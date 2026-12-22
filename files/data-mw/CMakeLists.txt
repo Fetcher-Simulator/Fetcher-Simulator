@@ -49,4 +49,4 @@ if (NOT CMAKE_GENERATOR MATCHES "Ninja")
 endif()
 
 file(READ "${builtinBase}" BUILTIN_SCRIPTS)
-configure_resource_file("${CMAKE_CURRENT_SOURCE_DIR}/builtin.omwscripts.in" "${OPENMW_RESOURCES_ROOT}" "resources/vfs-mw/builtin.omwscripts")
+configure_resource_file("${CMAKE_CURRENT_SOURCE_DIR}/builtin.omwscripts.in" "${OPENMW_RESOURCES_ROOT}" "resources/vfs-mw/builtin.omwscripts" NEWLINE_STYLE LF)

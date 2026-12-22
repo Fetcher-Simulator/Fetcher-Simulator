@@ -160,10 +160,10 @@ macro (configure_resource_file source_path destination_dir_base dest_path_relati
     get_generator_is_multi_config(multi_config)
     if (multi_config)
         foreach(cfgtype ${CMAKE_CONFIGURATION_TYPES})
-            configure_file(${source_path} "${destination_dir_base}/${cfgtype}/${dest_path_relative}")
+            configure_file(${source_path} "${destination_dir_base}/${cfgtype}/${dest_path_relative}" ${ARGN})
         endforeach(cfgtype)
     else (multi_config)
-        configure_file(${source_path} "${destination_dir_base}/${dest_path_relative}")
+        configure_file(${source_path} "${destination_dir_base}/${dest_path_relative}" ${ARGN})
     endif (multi_config)
 endmacro (configure_resource_file)
 
