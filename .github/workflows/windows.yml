@@ -32,9 +32,6 @@ on:
       release-include-installer:
         default: true
         type: boolean
-      embed-fetcher-tester-tools:
-        default: false
-        type: boolean
 
 jobs:
   Windows:
@@ -356,50 +353,21 @@ jobs:
         if [ -d pdb ]; then cp install/CI-ID.txt pdb/CI-ID.txt; fi
         if [ -d SymStore ]; then cp install/CI-ID.txt SymStore/CI-ID.txt; fi
 
-    - name: Test Fetcher tester-tools release embedding
-      if: ${{ inputs.package && inputs.embed-fetcher-tester-tools }}
+    - name: Write Fetcher client installation instructions
+      if: ${{ inputs.package && inputs.release && (inputs.release-tag == 'Fetcher-Simulator-Vehicles' || inputs.release-tag == 'Fetcher-Simulator-Experimental') }}
       shell: pwsh
       run: |
-        & "${{ github.workspace }}\CI\Test-FetcherTesterToolsEmbedding.ps1"
-        if (-not $?) {
-          throw "Fetcher tester-tools embedding tests failed."
-        }
-
-    - name: Embed verified Fetcher tester tools release
-      if: ${{ inputs.package && inputs.embed-fetcher-tester-tools }}
-      shell: pwsh
-      env:
-        GITHUB_TOKEN: ${{ github.token }}
-      run: |
-        $ErrorActionPreference = "Stop"
-        $receiptPath = "${{ github.workspace }}\fetcher-tester-tools-verification.json"
-        & "${{ github.workspace }}\CI\Install-FetcherTesterToolsRelease.ps1" `
-          -InstallDir "${{ github.workspace }}\portable-install" `
-          -VerificationReceiptPath $receiptPath
-        if (-not $?) {
-          throw "Embedding the verified Fetcher tester-tools release failed."
-        }
-
-        Set-Content `
-          -LiteralPath "${{ github.workspace }}\portable-install\VEHICLE_TEST_README.txt" `
-          -Encoding ASCII `
-          -Value @(
-            "Fetcher Simulator Experimental",
-            "",
-            "1. Extract this archive somewhere simple, such as C:\Games\Fetcher-Simulator-Test.",
-            "2. Run FetcherLauncher.exe.",
-            "3. Select View Mods beside a compatible server and review its downloads.",
-            "4. Choose Download and Set Up. Select your owned Morrowind Data Files when prompted.",
-            "5. Follow any Nexus sign-in prompts. Free accounts may need Slow download approval.",
-            "6. Select Join. Use the gear to save your account and character for this server.",
-            "",
-            "Existing testers can close the game, select Join or Update and review any required downloads.",
-            "Update-Fetcher-Simulator.bat remains available as a fallback."
-          )
+        Set-Content -LiteralPath "${{ github.workspace }}\portable-install\VEHICLE_TEST_README.txt" -Encoding ASCII -Value @(
+          "Fetcher Simulator Experimental",
+          "Download the standalone FetcherLauncher.exe from:",
+          "https://github.com/Fetcher-Simulator/Fetcher-Launcher/releases/latest/download/FetcherLauncher.exe",
+          "Run the launcher and select an installation folder.",
+          "Select View Mods, Download and Set Up, then Join."
+        )
 
     - name: Generate Fetcher client update inventory
       if: ${{ inputs.package && inputs.release && (inputs.release-tag == 'Fetcher-Simulator' || inputs.release-tag == 'Fetcher-Simulator-Vehicles' || inputs.release-tag == 'Fetcher-Simulator-Experimental') }}
-      uses: Skooma-Breath/Fetcher-Updater/.github/actions/build-client-inventory@22b71d280f4ceda58642e7214e07a1ebd2dd5c7d
+      uses: Fetcher-Simulator/Fetcher-Launcher/.github/actions/build-client-inventory@e923bf03b5a1caf6cb9962019c47dc307438c3b7
       with:
         install-dir: ${{ github.workspace }}\portable-install
         client-commit: ${{ github.sha }}
@@ -530,20 +498,15 @@ jobs:
         $zip = Join-Path $assets $zipName
         Compress-Archive -Path "$portableRoot\*" -DestinationPath $zip -CompressionLevel Optimal -Force
 
-    - name: Validate Fetcher Vehicles release archive
-      if: ${{ inputs.package && inputs.release && inputs.embed-fetcher-tester-tools && (inputs.release-tag == 'Fetcher-Simulator-Vehicles' || inputs.release-tag == 'Fetcher-Simulator-Experimental') }}
+    - name: Validate Fetcher client-only release archive
+      if: ${{ inputs.package && inputs.release && (inputs.release-tag == 'Fetcher-Simulator-Vehicles' || inputs.release-tag == 'Fetcher-Simulator-Experimental') }}
       shell: pwsh
       run: |
         $zipName = "${{ inputs.release-zip-name }}"
         if ([string]::IsNullOrWhiteSpace($zipName)) {
           $zipName = "openmw-windows-${{ inputs.msvc }}-${{ github.sha }}.zip"
         }
-        & "${{ github.workspace }}\CI\Test-FetcherVehiclesArchive.ps1" `
-          -ArchivePath (Join-Path "${{ github.workspace }}\release-assets" $zipName) `
-          -VerificationReceiptPath "${{ github.workspace }}\fetcher-tester-tools-verification.json"
-        if (-not $?) {
-          throw "Fetcher Vehicles release archive validation failed."
-        }
+        & "${{ github.workspace }}\CI\Test-FetcherClientOnlyArchive.ps1" -ArchivePath (Join-Path "${{ github.workspace }}\release-assets" $zipName)
 
     # Update the existing release in place. Deleting it first can remove the
     # working public download when GitHub refuses release creation or upload.

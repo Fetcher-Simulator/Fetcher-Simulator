@@ -24,5 +24,4 @@ jobs:
       release-name: Fetcher Simulator Experimental
       release-zip-name: fetcher-simulator.zip
       release-include-installer: false
-      embed-fetcher-tester-tools: true
     secrets: inherit
